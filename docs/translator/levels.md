@@ -137,6 +137,19 @@ Two rules decide what "decides" means, and `--stats` counts both:
 The predecessor rule costs little: 42 more instances than zeroness in
 `Init`'s 79,955, and 24 in `Init.Core`'s closure (the tables below).
 
+The normal form decides an `imax` by its second argument alone, so a
+level such as `imax (max 1 u) u`, which is `u` at every value, or `max x
+(imax a b)` with `x` at least `a`, which is `max x b`, has none until `u`
+or `b` is split.  Recognizing either shape would spare no split at the
+pin (measured on 2026-11-26, each shape in a scratch copy of
+`normalLevelWith`).  Of the 626,985 levels in the sorts and uses of
+`Init`'s polymorphic constants, 1,041 have no normal form in their own
+parameters; the first shape decides 21 of them, three distinct levels,
+and the second none.  Under both rules the split parameters and the
+instances stay those of the tables below, since every parameter the first
+shape spares is split by another level of its constant, and the kernel
+accepts every instance either way.
+
 ## What a nonzero parameter is
 
 In an instance a parameter fixed at zero is replaced by `0`, and one fixed
