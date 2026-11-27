@@ -49,6 +49,7 @@ entry adds its row here too.
 | LF-14 | S2 | `testDriver` cannot name an executable whose name has a hyphen |
 | LF-15 | Checked | the kernel's counters bound the uses of an accelerated operation's definition, and match Agda's refusals for `Nat.sub` |
 | LF-18 | Checked | the kernel accepts every instance of `Init`'s constants at zero and successor levels, with levels rewritten to a normal form |
+| LF-19 | S2 | `addDeclCore` reports success for a private name whose user name is taken, and drops the declaration |
 
 ## LF-1: `#print axioms` omits axioms behind an inductive type, `sorryAx` included
 
@@ -718,6 +719,69 @@ entry adds its row here too.
    `docs/translator/probes/L04NonzeroParameter.lean`.
 +  **Upstream**.  Nothing to report.
 
+## LF-19: `addDeclCore` reports success for a private name whose user name is taken, and drops the declaration
+
++  **Severity**.  S2.  Nothing reaches the kernel that should not; a
+   program that adds a declaration is told it was added when it was not.
++  **Found**.  2026-11-26, while measuring the translator over all of
+   `Init` for the review of [#95], at Lean v4.33.1.
++  **What**.  `Environment.addDeclCore` returns `Except Kernel.Exception
+   Environment`.  A private name such as `_private.B.0.foo.1` has the
+   user name `foo.1` (`privateToUserName`), and the environment keeps
+   one constant per user name among the constants added to it
+   ([`AsyncConsts.add`][async-consts-add]).  When a constant of that user
+   name was added before (`_private.A.0.foo.1`), the second call prints
+   `PANIC … duplicate normalized declaration name`, twice, and returns
+   `.ok` with an environment in which `contains` and `find?` do not see
+   the new constant.  A compiled program goes on after a `panic!`, so
+   the missing constant shows only when something later looks it up.
+   Imported constants are not checked this way: two modules' private
+   constants of one user name, such as
+   `_private.Init.Omega.IntList.0.List.getElem?_zipWith.match_1.eq_2` and
+   `_private.Init.Data.List.Zip.0.List.getElem?_zipWith.match_1.eq_2`,
+   coexist in `Init`; it is adding a declaration that trips it.
++  **Evidence**.  The probe below prints the panic and then `second
+   returned ok: contains a true, contains b false, find? b false`.  In
+   the translator, the sharing pass names an auxiliary `owner._share.k`
+   (`auxiliaryName`) and `addAuxiliaries` adds it with `addDeclCore`, so
+   the auxiliaries of two such private constants collide.  Over the 631
+   modules of `Init` with `--out`, on `main` at 53fea3b, 11 pairs collide
+   (22 panic lines), and the run stops with `unknown constant
+   _private.Init.Omega.IntList.0.List.getElem?_zipWith.match_1.splitter._share.1`
+   and exit 1, in 74 s; with `--specialize` the same pairs collide at
+   each instance (42 panic lines) and the run stops the same way.  The
+   golden trees of `make test` and `Init.Core`'s closure hold no such
+   pair.
++  **To rerun**.  `lean --run` on the following, inside `nix develop
+   .#lean`:
+
+       import Lean
+       open Lean
+
+       def main : IO Unit := do
+         initSearchPath (← findSysroot)
+         let env ← importModules #[{ module := `Init }] {}
+         let a : Name := .num (.str (.num (.str (.str .anonymous "_private") "A") 0) "foo") 1
+         let b : Name := .num (.str (.num (.str (.str .anonymous "_private") "B") 0) "foo") 1
+         let decl (n : Name) : Declaration := .defnDecl
+           { name := n, levelParams := [], type := mkConst ``Nat, value := mkNatLit 0,
+             hints := .abbrev, safety := .safe, all := [n] }
+         match env.addDeclCore 0 0 (decl a) none with
+         | .error _ => IO.println "first rejected"
+         | .ok env1 =>
+           match env1.addDeclCore 0 0 (decl b) none with
+           | .error _ => IO.println "second rejected with a kernel exception"
+           | .ok env2 => IO.println s!"second returned ok: contains a {env2.contains a}, contains b {env2.contains b}, find? b {(env2.find? b).isSome}"
+
++  **Upstream**.  The panic is known from the elaborator's side
+   ([lean4#8627], open: an invalid `structure` declaration prints it);
+   that `addDeclCore` then returns `.ok` without the constant is not
+   reported.
++  **For this project**.  An auxiliary's name must stay unique once its
+   private prefix is dropped, and `addAuxiliaries` should check that each
+   constant it adds is in the environment it gets back; a tree of all of
+   `Init` cannot be emitted until then.
+
 [#7]: https://github.com/formalverification/lean2agda/issues/7
 [#8]: https://github.com/formalverification/lean2agda/issues/8
 [#69]: https://github.com/formalverification/lean2agda/pull/69
@@ -759,3 +823,6 @@ entry adds its row here too.
 [nat-operations]: foundations/nat-operations.md
 [#28]: https://github.com/formalverification/lean2agda/issues/28
 [levels]: translator/levels.md
+[#95]: https://github.com/formalverification/lean2agda/pull/95
+[lean4#8627]: https://github.com/leanprover/lean4/issues/8627
+[async-consts-add]: https://github.com/leanprover/lean4/blob/v4.33.1/src/Lean/Environment.lean#L459-L468
