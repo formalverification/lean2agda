@@ -198,7 +198,7 @@ types.  The scaffold refuses an `unsafe` declaration and whatever depends
 on it, instance by instance, and `refusals.txt` names an instance by its
 constant and its letters (`sorryAx#z`).
 
-`specializeClosure` then writes each instance as a declaration
+`instanceClosure` then writes each instance as a declaration
 (`instanceInfo`): the constant's type, value and rules at the assignment
 of its pattern, every level in normal form, under the instance's key, with
 its dependencies the keys of what it uses.  The names inside the
