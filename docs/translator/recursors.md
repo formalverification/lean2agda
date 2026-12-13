@@ -249,7 +249,13 @@ the table refuses `Nat.modCoreGo_lt`, whose proof needs a fuel equation
 the table gives up, and checks `Nat.modCore_lt`, whose comparison of two
 proofs it removes ([`nat-operations.md`][nat-operations], The
 measurements); the nine declarations more are the table's six builtin
-helpers and `Nat.sub`'s three rewrite rules.  With `String` a record
+helpers and `Nat.sub`'s three rewrite rules.  The goldens of [#23]
+measured the same counts again on the merged code (2026-11-22, 37 Agda
+runs, 424 s at `-j 4` and load averages of 2 to 5), and count the 21
+refused values by class: 16 [#27], 2 [#26] (`eq_of_heq` and `cast_eq`),
+2 [#88] and 1 [#31], with the 4 values behind `apply_eqRec`'s refused
+type [#27]'s ([`../performance.md`][performance]); `String.decEq._proof_2`,
+counted there with [#27], is [#88]'s, as above.  With `String` a record
 ([#88]) `String.rec` is defined too, so all 147 are, and those three
 values check; the
 107 declarations more are the 85 definitions of the closure's distinct
@@ -346,6 +352,7 @@ refused with `UnsolvedConstraints`, and nine of its dependents with it.
 [#19]: https://github.com/formalverification/lean2agda/issues/19
 [#21]: https://github.com/formalverification/lean2agda/issues/21
 [#22]: https://github.com/formalverification/lean2agda/issues/22
+[#23]: https://github.com/formalverification/lean2agda/issues/23
 [#25]: https://github.com/formalverification/lean2agda/issues/25
 [#26]: https://github.com/formalverification/lean2agda/issues/26
 [#27]: https://github.com/formalverification/lean2agda/issues/27
@@ -359,3 +366,4 @@ refused with `UnsolvedConstraints`, and nine of its dependents with it.
 [inductives]: inductives.md
 [probes]: probes/
 [nat-operations]: ../foundations/nat-operations.md
+[performance]: ../performance.md
