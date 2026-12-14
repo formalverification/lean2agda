@@ -38,6 +38,7 @@ from standards_check import (
     python_definitions,
     relative_links,
     required_paths,
+    shard_problems,
     split_row,
     uses_effects,
     version_problems,
@@ -269,10 +270,43 @@ class TestVersion(unittest.TestCase):
                              ("translator/VERSION: must hold one line, MAJOR.MINOR.PATCH",), text)
 
 
+class TestShards(unittest.TestCase):
+    HARNESS: str = ("shards=2\n"
+                    "part 1 unit unit_checks\n"
+                    "part 2 kinds check_tree kinds TranslatorTests.Input.Kinds\n"
+                    "part 1 cli \\\n  command_line\n")
+    WORKFLOW: str = ("          - name: translator, shard 1 of 2\n"
+                     "            command: make test-translator SHARD=1/2\n"
+                     "          - name: translator, shard 2 of 2\n"
+                     "            command: make test-translator SHARD=2/2\n")
+
+    def test_every_shard_named_once(self) -> None:
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW), ())
+
+    def test_a_shard_left_out(self) -> None:
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW.replace("SHARD=2/2", "")), (
+            ".github/workflows/ci.yml: names SHARD=1/2, and translator/tests/run.sh has 2 shards:"
+            " name SHARD=K/2 once for each K from 1 to 2",))
+
+    def test_a_shard_named_twice_or_with_another_count(self) -> None:
+        for workflow in (self.WORKFLOW + "SHARD=2/2\n", self.WORKFLOW.replace("/2", "/3"), ""):
+            self.assertEqual(len(shard_problems(self.HARNESS, workflow)), 1, workflow)
+
+    def test_the_harness_count_parts_and_names(self) -> None:
+        self.assertEqual(shard_problems("part 1 unit u\n", self.WORKFLOW),
+                         ("translator/tests/run.sh: must declare shards=N on one line",))
+        self.assertEqual(shard_problems(self.HARNESS.replace("part 2 kinds", "part 3 kinds"), self.WORKFLOW), (
+            "translator/tests/run.sh: part kinds names shard 3 of 2",
+            "translator/tests/run.sh: shard 2 of 2 has no part"))
+        self.assertEqual(shard_problems(self.HARNESS.replace("part 1 cli", "part 1 unit"), self.WORKFLOW),
+                         ("translator/tests/run.sh: part unit is named twice",))
+
+
 class TestTheRepository(unittest.TestCase):
     """The checks on the tree this file sits in.  A failure names each
     problem: a module without its row in the map, a stale row, a header,
-    or a version the changelog does not name."""
+    a version the changelog does not name, or a shard of the translator's
+    tests the workflow does not run."""
 
     def test_the_tree_meets_the_standards(self) -> None:
         result = check_tree(ROOT)

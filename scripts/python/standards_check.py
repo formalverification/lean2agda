@@ -40,6 +40,13 @@ Description:
   `## ` heading) is that version; translator/tests/run.sh checks that
   `lean2agda --version` prints it.
 
+  Last, it checks that the CI workflow runs every shard of the
+  translator's harness (issue M2-17): run.sh declares `shards=N` and
+  assigns each of its parts to a shard from 1 to N, and the workflow
+  must name `SHARD=K/N` once for each K from 1 to N, with run.sh's N, so
+  that no part falls between the jobs.  run.sh refuses a SHARD whose N
+  is not its own, and a part whose shard is out of range, when it runs.
+
 Design Principles:
   - Everything is a pure function of the document's text, the list of
     tracked files and their texts; the edges are tracked_files (git
@@ -64,6 +71,8 @@ from _utils.pipeline_types import PipelineError, Result, sequence_results
 MAP_PATH: str = "docs/translator/architecture.md"
 VERSION_PATH: str = "translator/VERSION"
 CHANGELOG_PATH: str = "CHANGELOG.md"
+HARNESS_PATH: str = "translator/tests/run.sh"
+WORKFLOW_PATH: str = ".github/workflows/ci.yml"
 
 # The Python the translator's harness runs (translator/tests/run.sh, and
 # translator/scripts/goldens.sh): the scaffold checker, the modules it
@@ -408,6 +417,35 @@ def version_problems(version: str, changelog: str) -> tuple[str, ...]:
     return ()
 
 
+_SHARDS = re.compile(r"^shards=([0-9]+)$", re.MULTILINE)
+_PART = re.compile(r"^part ([0-9]+) (\S+) ", re.MULTILINE)
+_SHARD = re.compile(r"\bSHARD=([0-9]+)/([0-9]+)\b")
+
+
+def shard_problems(harness: str, workflow: str) -> tuple[str, ...]:
+    """A harness without its count of shards, a part named twice or
+    outside the count, a shard with no part, and a workflow that does not
+    name each shard of the harness exactly once, with the harness's
+    count: each a part of the translator's tests some job would skip or
+    run twice."""
+    counts = _SHARDS.findall(harness)
+    if len(counts) != 1:
+        return (f"{HARNESS_PATH}: must declare shards=N on one line",)
+    n = int(counts[0])
+    parts = tuple((int(k), name) for k, name in _PART.findall(harness))
+    names = tuple(name for _, name in parts)
+    named = tuple(sorted((int(k), int(m)) for k, m in _SHARD.findall(workflow)))
+    return (tuple(f"{HARNESS_PATH}: part {name} is named twice"
+                  for name in sorted(set(names)) if names.count(name) > 1)
+            + tuple(f"{HARNESS_PATH}: part {name} names shard {k} of {n}"
+                    for k, name in parts if not 1 <= k <= n)
+            + tuple(f"{HARNESS_PATH}: shard {k} of {n} has no part"
+                    for k in range(1, n + 1) if k not in {j for j, _ in parts})
+            + (() if named == tuple((k, n) for k in range(1, n + 1)) else
+               (f"{WORKFLOW_PATH}: names " + (", ".join(f"SHARD={k}/{m}" for k, m in named) or "no SHARD")
+                + f", and {HARNESS_PATH} has {n} shards: name SHARD=K/{n} once for each K from 1 to {n}",)))
+
+
 # ---------------------------------------------------------------------------
 # The edges
 # ---------------------------------------------------------------------------
@@ -434,19 +472,21 @@ def named_paths(document: str) -> tuple[str, ...]:
 
 
 def check_tree(root: Path) -> Result[tuple[str, ...], PipelineError]:
-    """Every problem of the map, the headers and the version in the tree
-    at root."""
+    """Every problem of the map, the headers, the version and the shards
+    in the tree at root."""
     def with_texts(tracked: tuple[str, ...], texts: list[str]) -> Result[tuple[str, ...], PipelineError]:
-        document, version, changelog = texts
+        document, version, changelog, harness, workflow = texts
         wanted = tuple(sorted(set(p for p in tracked if p.endswith(HEADER_SUFFIXES))
                               | set(TRANSLATOR_PYTHON) | set(named_paths(document))))
         exists: Callable[[str], bool] = lambda p: (root / p).exists()
         return read_sources(root, wanted).map(
             lambda sources: map_problems(document, tracked, sources, exists)
             + header_problems({p: t for p, t in sources.items() if p in tracked})
-            + version_problems(version, changelog))
+            + version_problems(version, changelog)
+            + shard_problems(harness, workflow))
     return tracked_files(root).and_then(lambda tracked: sequence_results(
-        [read_text(root / p) for p in (MAP_PATH, VERSION_PATH, CHANGELOG_PATH)]).and_then(
+        [read_text(root / p) for p in (MAP_PATH, VERSION_PATH, CHANGELOG_PATH,
+                                       HARNESS_PATH, WORKFLOW_PATH)]).and_then(
         lambda texts: with_texts(tracked, texts)))
 
 
