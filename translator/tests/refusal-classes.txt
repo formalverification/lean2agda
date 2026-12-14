@@ -57,11 +57,6 @@
 #31 UnequalTerms ArithmeticFixtures:bitwise~uzero~uleft       Nat.bitwise at zero for an unknown f
 #31 UnequalTerms Nat:beq:eq~udef                             the table's Nat.beq is NATEQUALS, stuck on variables
 
-# An unfolding the refusal loop undid as in vain because a pass dropped
-# its dependent, a pass whose heap exhaustion on ByteArray.IsValidUTF8
-# dropped String and what names it (issue M2-16).
-#100 UnequalTerms iInf~usubtype~x27~                         Subtype.property's unfolding undone, its dependent only dropped
-
 # Pi types that differ only in binder information, which Lean's kernel
 # identifies and Agda does not (issue M3-12): every visibility mismatch.
 #89 UnequalHiding *                                          {a : α} → B against (a : α) → B
