@@ -10,6 +10,9 @@ Description:
 """
 from __future__ import annotations
 
+import os
+import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -301,6 +304,19 @@ class TestShards(unittest.TestCase):
         self.assertEqual(shard_problems(self.HARNESS.replace("part 1 cli", "part 1 unit"), self.WORKFLOW),
                          ("translator/tests/run.sh: part unit is named twice",))
 
+    def test_a_leading_zero(self) -> None:
+        """run.sh compares shard numbers as text, so each of these would
+        run a part in no job, or no part in a job, while the numbers
+        agree (Copilot's review of PR 103)."""
+        self.assertEqual(shard_problems(self.HARNESS.replace("part 2 kinds", "part 02 kinds"), self.WORKFLOW),
+                         ("translator/tests/run.sh: part kinds names shard 02, with a leading zero",))
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW.replace("SHARD=1/2", "SHARD=01/2")),
+                         (".github/workflows/ci.yml: SHARD=01/2 has a leading zero",))
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW.replace("SHARD=1/2", "SHARD=1/02")),
+                         (".github/workflows/ci.yml: SHARD=1/02 has a leading zero",))
+        self.assertEqual(shard_problems(self.HARNESS.replace("shards=2", "shards=02"), self.WORKFLOW),
+                         ("translator/tests/run.sh: shards=02 has a leading zero",))
+
 
 class TestTheRepository(unittest.TestCase):
     """The checks on the tree this file sits in.  A failure names each
@@ -313,6 +329,19 @@ class TestTheRepository(unittest.TestCase):
         self.assertTrue(result.is_ok, str(result.unwrap_err()) if result.is_err else "")
         problems = result.unwrap()
         self.assertEqual(problems, (), "\n" + "\n".join(problems))
+
+    def test_the_harness_refuses_a_shard_it_would_skip(self) -> None:
+        """run.sh stops with exit 2, before it builds anything, on a SHARD
+        that is not K/N in plain decimal with its own N: with a leading
+        zero it once ran no part and passed (Copilot's review of PR 103)."""
+        harness = ROOT / "translator/tests/run.sh"
+        n = int(re.findall(r"^shards=([0-9]+)$", harness.read_text(encoding="utf-8"), re.MULTILINE)[0])
+        for shard in (f"01/{n}", f"08/{n}", f"1/0{n}", f"0/{n}", f"{n + 1}/{n}", f"1/{n + 1}", "x", f"1/{n}x"):
+            run = subprocess.run(["bash", str(harness)],
+                                 env={**os.environ, "SHARD": shard},
+                                 capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual((run.returncode, run.stdout), (2, ""), shard)
+            self.assertIn(f"SHARD={shard}: run.sh has", run.stderr)
 
 
 if __name__ == "__main__":

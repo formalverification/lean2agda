@@ -422,20 +422,35 @@ _PART = re.compile(r"^part ([0-9]+) (\S+) ", re.MULTILINE)
 _SHARD = re.compile(r"\bSHARD=([0-9]+)/([0-9]+)\b")
 
 
+def _canonical(number: str) -> bool:
+    """A decimal number as run.sh compares it: no leading zero."""
+    return number == str(int(number))
+
+
 def shard_problems(harness: str, workflow: str) -> tuple[str, ...]:
     """A harness without its count of shards, a part named twice or
-    outside the count, a shard with no part, and a workflow that does not
-    name each shard of the harness exactly once, with the harness's
-    count: each a part of the translator's tests some job would skip or
-    run twice."""
+    outside the count, a shard with no part, a shard number written with
+    a leading zero, and a workflow that does not name each shard of the
+    harness exactly once, with the harness's count: each a part of the
+    translator's tests some job would skip or run twice.  run.sh compares
+    shard numbers as text, so `part 01` or `SHARD=01/4` would run nothing
+    while the numbers here agreed."""
     counts = _SHARDS.findall(harness)
     if len(counts) != 1:
         return (f"{HARNESS_PATH}: must declare shards=N on one line",)
     n = int(counts[0])
-    parts = tuple((int(k), name) for k, name in _PART.findall(harness))
+    raw_parts = tuple(_PART.findall(harness))
+    raw_named = tuple(_SHARD.findall(workflow))
+    parts = tuple((int(k), name) for k, name in raw_parts)
     names = tuple(name for _, name in parts)
-    named = tuple(sorted((int(k), int(m)) for k, m in _SHARD.findall(workflow)))
-    return (tuple(f"{HARNESS_PATH}: part {name} is named twice"
+    named = tuple(sorted((int(k), int(m)) for k, m in raw_named))
+    return ((() if _canonical(counts[0]) else
+             (f"{HARNESS_PATH}: shards={counts[0]} has a leading zero",))
+            + tuple(f"{HARNESS_PATH}: part {name} names shard {k}, with a leading zero"
+                    for k, name in raw_parts if not _canonical(k))
+            + tuple(f"{WORKFLOW_PATH}: SHARD={k}/{m} has a leading zero"
+                    for k, m in raw_named if not (_canonical(k) and _canonical(m)))
+            + tuple(f"{HARNESS_PATH}: part {name} is named twice"
                   for name in sorted(set(names)) if names.count(name) > 1)
             + tuple(f"{HARNESS_PATH}: part {name} names shard {k} of {n}"
                     for k, name in parts if not 1 <= k <= n)

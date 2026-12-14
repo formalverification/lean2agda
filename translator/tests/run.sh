@@ -19,7 +19,7 @@ lean_cmd="${LEAN:-lean}"
 shards=4
 shard=
 if [[ -n "${SHARD:-}" ]]; then
-  if [[ ! "$SHARD" =~ ^([0-9]+)/([0-9]+)$ ]] \
+  if [[ ! "$SHARD" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] \
       || (( BASH_REMATCH[2] != shards || BASH_REMATCH[1] < 1 || BASH_REMATCH[1] > shards )); then
     echo "SHARD=$SHARD: run.sh has $shards shards; set SHARD=K/$shards, K from 1 to $shards" >&2
     exit 2
@@ -32,7 +32,7 @@ fi
 part() {
   local in=$1 name=$2 start=$SECONDS
   shift 2
-  if (( in < 1 || in > shards )); then
+  if [[ ! "$in" =~ ^[1-9][0-9]*$ ]] || (( in > shards )); then
     echo "part $name names shard $in of $shards" >&2
     exit 2
   fi
