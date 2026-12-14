@@ -206,7 +206,7 @@ before any pull request.  The committed skills `project-setup` and
    no longer delete those toolchains (M2-17: on run `49219516789` that
    step took 69 s, with 87 GB free before it, and the job used 11 GB).
    Keep Mathlib's cache and other large downloads out of the `nix`
-   jobs; the `goldens` workflow fetches
-   the cache and prints the runner's disk and memory first (run
-   `45520228058`: 4 processors, 16 GB of memory, 88 GB free, 113 GB
-   after the deletions, 96 GB with the shell and the cache).
+   jobs; the `goldens` workflow fetches the cache and prints the
+   runner's disk and memory first (run `45520228058`: 4 processors,
+   16 GB of memory, 88 GB free, 113 GB after the deletions, 96 GB with
+   the shell and the cache).

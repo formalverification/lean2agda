@@ -175,10 +175,11 @@ translator's additional edges can reach further axioms, so a difference
 on another input requires comparing the two graphs.
 
 CI runs the harness through `make test-translator SHARD=K/N` in the
-Nix lane, one job per shard, and shellchecks its script.  No Mathlib interfaces are needed for these tests;
-Lake still clones the source dependencies on a fresh checkout.  For a
-Mathlib input outside this harness, fetch its prebuilt interfaces with
-`make lean-cache`, as [`pinning.md`] describes.
+Nix lane, one job per shard, and shellchecks its script.  No Mathlib
+interfaces are needed for these tests; Lake still clones the source
+dependencies on a fresh checkout.  For a Mathlib input outside this
+harness, fetch its prebuilt interfaces with `make lean-cache`, as
+[`pinning.md`] describes.
 
 [#15]: https://github.com/formalverification/lean2agda/issues/15
 [#16]: https://github.com/formalverification/lean2agda/issues/16
