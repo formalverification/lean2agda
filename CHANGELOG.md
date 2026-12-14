@@ -64,12 +64,17 @@ The entries are as follows:
    STRING`: a string literal printed as Lean's kernel expands it,
    `String.ofList` over `Char.ofNat` applications, through one definition
    per distinct literal of the closure, the table of literals ([#88]).
++  The tree driver's refusal loop asks once more for an unfolding it
+   undid in a pass that only dropped the unfolding's dependent, which
+   that pass never checked, and stops with an error past its bound of
+   4n + 1 passes for n unfoldings ([#100]).
 
 [#25]: https://github.com/formalverification/lean2agda/issues/25
 [#27]: https://github.com/formalverification/lean2agda/issues/27
 [#28]: https://github.com/formalverification/lean2agda/issues/28
 [#31]: https://github.com/formalverification/lean2agda/issues/31
 [#88]: https://github.com/formalverification/lean2agda/issues/88
+[#100]: https://github.com/formalverification/lean2agda/issues/100
 [#64]: https://github.com/formalverification/lean2agda/pull/64
 [#71]: https://github.com/formalverification/lean2agda/pull/71
 [#73]: https://github.com/formalverification/lean2agda/pull/73

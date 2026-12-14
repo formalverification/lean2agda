@@ -69,9 +69,6 @@ not check.  The classes are as follows:
    `upperBounds`, `lowerBounds`, and `Set`'s order, which Mathlib takes
    from the Pi type's); and what stalls on one of those once it is a
    postulate.
-+  **[#100]** (M2-16), the refusal loop's: an unfolding it undoes as in
-   vain because a pass dropped its dependent, which that pass never
-   checked (Since the baseline, below).
 
 A refusal's listing keeps the first line of Agda's message only.  To
 classify one, its emitted declaration was put back into a copy of the
@@ -304,6 +301,18 @@ depends on `String`.  The loop counts that drop as an unfolding in vain,
 undoes it, and never asks for it again; with `Subtype.property`
 transparent alone in the loop's final tree, `iInf_subtype'` checks.
 
+[#100] fixed the loop on 2026-12-13: a pass that only dropped a
+dependent still undoes its unfolding, but a later pass that refuses the
+dependent naming the theorem asks for it once more
+([`modules.md`][modules]).  `substructure-closure-le`'s loop now runs six
+passes (733 s of wall time at `-j 4`, against 579 s for five): the fifth
+asks for `Subtype.property` again, and in the sixth, with the three
+lemmas undone, `iInf_subtype'` checks.  The tree's values checked went
+from 1,476 to 1,477 of 1,533, its refusals from 57 to 56, and its
+unfoldings in vain from 14 to 13; no rule charges [#100].  The eight
+smaller corpus trees and `run.sh`'s goldens did not move; the four
+`Init` fragments were left to the nightly `goldens` workflow.
+
 ## On the GitHub runner
 
 The `goldens` workflow's first run, on [#96] at `52265ee` (run
@@ -347,7 +356,8 @@ this document.  What it measured is as follows:
    modules.  The next pass
    undoes the unfoldings and the final listings are right, but it is why
    that loop's largest process reached 8,490 MiB while its final state
-   checks at 359 MiB.  A closure that holds both
+   checks at 359 MiB; since [#100] the drop that pass makes no longer
+   costs `iInf_subtype'` its unfolding.  A closure that holds both
    `ByteArray.IsValidUTF8` and `Init.Data.Nat.Div.Basic`'s fuel lemmas
    pays it in a pass of its loop.
 +  **The heap bound**, 8G by default (`--heap`), which a run that needs

@@ -651,11 +651,11 @@ classes, as follows:
    `Nat.modCore.go.eq_1` and their private `fuel_congr._f`, and the
    arithmetic fixture's `bitwise_zero_left`.
 
-The goldens of [#23] add two classes beyond these, as follows
+The goldens of [#23] add a class beyond these
 ([`../performance.md`][performance]): binder information, which Lean's
-kernel ignores and Agda does not, [#89]'s; and one refusal of
+kernel ignores and Agda does not, [#89]'s.  A second, one refusal of
 `substructure-closure-le`'s loop, which judged an unfolding in vain because
-a pass dropped its dependent, [#100]'s.  `String`'s recursor, a third class
+a pass only dropped its dependent, went with [#100]'s fix to the loop.  `String`'s recursor, a third class
 until [#88], now computes.
 On the code before [#19] the same scaffolds checked 17, 142 and 183 of the
 three corpus closures' values; the dated reports have those tables.

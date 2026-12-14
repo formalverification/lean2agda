@@ -30,7 +30,11 @@ Description:
   checker then puts the theorem back in its opaque block, so that no
   later declaration sees a proof that helped nothing (a proof by
   structural recursion, transparent, can make a later record's
-  positivity check exhaust the heap, as issue M3-6 found).
+  positivity check exhaust the heap, as issue M3-6 found).  A dropped
+  declaration stays dropped for the rest of the run, so undoing an
+  unfolding made for it loses no check; the passes of agda_check.py
+  over a tree each start afresh, and there a dependent only dropped may
+  ask for its unfolding once more (issue M2-16).
 
     python3 scripts/python/scaffold_check.py [--agda AGDA]
         [--timeout SECONDS] [--heap SIZE] [--messages] [--types-only]
