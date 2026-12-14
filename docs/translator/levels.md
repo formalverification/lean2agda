@@ -289,20 +289,23 @@ fire (probe `L03PropRewriteRelation`).
 `--stats` with `--specialize` appends the specialization's counts under
 each rule, the emitted one first.  For the closure of `Nat.gcd_self`, the
 closure of `Init.Core`'s declarations, and every constant of `Init` (631
-modules), at the pin:
+modules), at the pin (`Init.Core`'s column since [#88], whose string
+literals bring twelve constants without level parameters into the
+closure, each one possible instance and one entry; it had 2,128
+constants before):
 
 | | `Nat.gcd_self` | `Init.Core` | `Init` |
 | --- | ---: | ---: | ---: |
-| constants | 334 | 2,128 | 65,994 |
+| constants | 334 | 2,140 | 65,994 |
 | with level parameters | 137 | 1,484 | 29,048 |
 | level parameters | 202 | 2,525 | 43,639 |
 | split parameters | 137 | 1,296 | 10,278 |
 | constants with a split parameter | 105 | 954 | 8,905 |
 | **instances** | 342 | 3,540 | 79,997 |
-| possible instances, split parameters | 531 | 4,118 | 79,997 |
-| possible instances, all parameters | 671 | 6,736 | 137,010 |
-| entries, as rocq-lean-import counts them | 278 | 1,793 | 64,531 |
-| possible instances, entries | 481 | 5,256 | 131,759 |
+| possible instances, split parameters | 531 | 4,130 | 79,997 |
+| possible instances, all parameters | 671 | 6,748 | 137,010 |
+| entries, as rocq-lean-import counts them | 278 | 1,805 | 64,531 |
+| possible instances, entries | 481 | 5,268 | 131,759 |
 | split parameters, zeroness rule | 137 | 1,285 | 10,263 |
 | instances, zeroness rule | 342 | 3,516 | 79,955 |
 
@@ -521,6 +524,7 @@ binders and level constraints ([#29]).
 [#30]: https://github.com/formalverification/lean2agda/issues/30
 [#31]: https://github.com/formalverification/lean2agda/issues/31
 [#32]: https://github.com/formalverification/lean2agda/issues/32
+[#88]: https://github.com/formalverification/lean2agda/issues/88
 
 [inductives]: inductives.md
 [naming]: naming.md
