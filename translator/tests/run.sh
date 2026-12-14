@@ -139,7 +139,7 @@ quotients_checks() {
   diff -r tests/expected/scaffolds/quotients-without-rewrite "$scratch/quotients-without-rewrite"
 }
 
-part 1 unit unit_checks
+part 3 unit unit_checks
 part 4 list-reverse-reverse check_tree list-reverse-reverse Init.Data.List.Lemmas -- List.reverse_reverse
 part 4 nat-gcd-succ check_tree nat-gcd-succ Init.Data.Nat.Gcd -- Nat.gcd_succ
 part 3 nat-gcd-self check_tree nat-gcd-self Init.Data.Nat.Gcd -- Nat.gcd_self
@@ -214,7 +214,7 @@ check_split() {
   diff -u <(counts_of "tests/expected/scaffolds/$name/checked.txt") <(counts_of "$scratch/split-$name-listed/checked.txt")
   diff -u <(events_of "tests/expected/scaffolds/$name") <(events_of "$scratch/split-$name-listed")
 }
-part 4 split-nat-gcd-self check_split nat-gcd-self 60000 Init.Data.Nat.Gcd -- Nat.gcd_self
+part 2 split-nat-gcd-self check_split nat-gcd-self 60000 Init.Data.Nat.Gcd -- Nat.gcd_self
 part 1 split-kinds check_split kinds 1 TranslatorTests.Input.Kinds
 
 # The acceptance criterion of issue M2-4: every inductive type of the
