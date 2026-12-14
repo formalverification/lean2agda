@@ -895,6 +895,41 @@ Three groups have built parts of what this project needs: Deducteam (Lean4Less, 
 
 - [ ] Each contact and its answer (or silence after a month) is recorded.
 
+---
+
+### Issue M1-15: The released Agda 2.9.0 and standard-library 2.4.1: blocked on nixpkgs and the cubical library (#97)
+
+**Labels:** `milestone-1-foundations`, `infrastructure`, `upstream`
+
+## Description
+
+This repository takes Agda, the standard library and the cubical library from one nixpkgs input (`nixos-unstable`, locked 2026-06-30: Agda 2.8.0, standard-library 2.3, cubical 0.9).  Agda 2.9.0 and a standard library for it are now released, and on 2026-11-24 William decided that his Agda projects move to the releases, with standard-library 2.4.1 rather than a wait for 3.0; ualib/agda-algebras moves first, in [ualib/agda-algebras#597].  This repository cannot follow yet, and this issue records why and what unblocks it.
+
+**The releases**, checked 2026-11-24, are as follows:
+
++  **Agda 2.9.0**, released 2026-11-13 ([v2.9.0][agda-release]): tag commit `da046d6903b7f587f5add669650e52f378f57834`, 67 commits after the nightly `da66a8c` that the projects have pinned since October.
++  **Standard-library 2.4.1**, released 2026-11-17 ([v2.4.1][stdlib-release]), "compatibility release with Agda 2.9.0": commit `ac7c79b24ecf16cf82decc872d2690c2ee9d8498`, library name `standard-library-2.4`, so every `depend: standard-library-2.3` becomes `standard-library-2.4`.
+
+**What blocks it**, checked 2026-11-24, is as follows:
+
++  **nixpkgs** (nixos-unstable of 2026-11-21) packages standard-library 2.4.1 but still Agda 2.8.0.
++  **The cubical library** has no release for Agda 2.9.0: its latest, [v0.9][cubical-release] (2025-07-30), is "compatible with Agda-2.8.0", and nixpkgs packages 0.9.
+
+**The ways forward**, as follows:
+
++  **Wait** until nixpkgs packages Agda 2.9.0 with a cubical that checks under it; then the move is `nix flake update nixpkgs`, the golden outputs under `translator/tests/expected/` checked again, and the banner's figures.
++  **Pin**, as agda-algebras does: an `agda` input at the `v2.9.0` tag, nixpkgs' Agda package set rebuilt around it, and cubical moved to a commit of agda/cubical that checks under 2.9.0.  That trades a short wait for a pin to maintain, and is William's choice.
+
+## Acceptance criteria
+
++  [ ] `nix develop --command make check` passes under the released Agda 2.9.0, standard-library 2.4.1 and a cubical that checks under them, locally and in CI.
++  [ ] The golden tests pass, or each changed expected output is explained.
+
+[cubical-release]: https://github.com/agda/cubical/releases/tag/v0.9
+[ualib/agda-algebras#597]: https://github.com/ualib/agda-algebras/issues/597
+[agda-release]: https://github.com/agda/agda/releases/tag/v2.9.0
+[stdlib-release]: https://github.com/agda/agda-stdlib/releases/tag/v2.4.1
+
 <!-- END GENERATED: milestone-1 -->
 
 ## Milestone 2 — Translator core on the scaffolding profile
@@ -1069,7 +1104,7 @@ Emit one Agda file per Lean module, importing the Agda images of the Lean module
 
 ---
 
-### Issue M2-9: Corpus golden tests and Init fragments (#23)
+### Issue M2-9: Corpus golden tests and Init fragments (#23, closed)
 
 **Labels:** `milestone-2-translator-core`, `translator`, `performance`
 
@@ -1213,7 +1248,7 @@ M2-9's goldens (`docs/performance.md`, "The three largest closures") pass for th
 
 ---
 
-### Issue M2-16: The refusal loop undoes an unfolding whose dependent was only dropped (#100)
+### Issue M2-16: The refusal loop undoes an unfolding whose dependent was only dropped (#100, closed)
 
 **Labels:** `milestone-2-translator-core`, `translator`, `agda-output`
 
@@ -1237,6 +1272,30 @@ The refusal loop of `scripts/python/agda_check.py` judges an unfolding across mo
 [#31]: https://github.com/formalverification/lean2agda/issues/31
 [#88]: https://github.com/formalverification/lean2agda/issues/88
 [#98]: https://github.com/formalverification/lean2agda/pull/98
+
+---
+
+### Issue M2-17: The Nix lane as parallel jobs (#102)
+
+**Labels:** `milestone-2-translator-core`, `performance`, `infrastructure`
+
+## Description
+
+The `nix` job of `.github/workflows/ci.yml` ("Nix lane (default dev shell)") runs `make doctor`, `make corpus-check` and `make test` in one step, one after another, on a 4-processor runner.  On the last four green runs of `ci` (49202717008, 49205339410, 49208894652, 49211785604, 2026-12-14) that step took 13 min 35 s to 15 min 42 s, and the whole job about 15 to 18 min of its 30 min bound.  Entering the shell is about 2 min of it, since Cachix serves everything the runner once built; the rest is the tests, most of it `translator/tests/run.sh` (the translator built from scratch by Lake, then every golden tree emitted and checked through `agda_check.py --refusals`, with the split, `--arithmetic`, `--specialize`/`--prop` and `--without-rewrite` variants).
+
+Split the step into jobs that run side by side, each entering the same dev shell from Cachix: one for `make doctor` and `make corpus-check`, one for the Python suite (`make test-python`), and one or more for the translator's tests (`make test-translator`), sharded by golden tree if one job is still the long pole.  Each job pays about a minute for the shell, but the lane's wall time becomes its longest job's.  First time each `make` target in the job's log, so that the split follows measured costs rather than guesses.  Caching the translator's Lake build, or building the translator as M2-12's flake package served by Cachix ([#91]), would shorten the translator job further and is that issue's.
+
+## Tasks
+
+- [ ] The time of each `make` target in the current step, from one run's log.
+- [ ] The lane split into parallel jobs, the translator's tests sharded if the measurements call for it, with the required checks on `main` updated to name the new jobs.
+- [ ] `docs/` and the root `CLAUDE.md` updated where they describe the `nix` job as one step.
+
+## Acceptance criteria
+
+- [ ] Every check the `nix` job ran before still runs on every pull request, and the lane's wall time, measured on a pull request's run, is below the 13 to 16 min of the single step, with the figures recorded in the pull request.
+
+[#91]: https://github.com/formalverification/lean2agda/issues/91
 
 <!-- END GENERATED: milestone-2 -->
 
@@ -1287,7 +1346,7 @@ Two encodings of Lean's `Prop` are on the table.  Encoding B maps Lean propositi
 
 ---
 
-### Issue M3-3: Level elaboration, part 1: Prop-instantiation specialization (#28)
+### Issue M3-3: Level elaboration, part 1: Prop-instantiation specialization (#28, closed)
 
 **Labels:** `milestone-3-faithful`, `translator`, `foundations`
 
@@ -1448,7 +1507,7 @@ Write `docs/foundations/faithfulness-init-std.md`: for `Init` and `Std`, the fra
 
 ---
 
-### Issue M3-11: String and Char as Lean's structures (#88)
+### Issue M3-11: String and Char as Lean's structures (#88, closed)
 
 **Labels:** `milestone-3-faithful`, `translator`, `foundations`
 
