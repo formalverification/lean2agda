@@ -160,6 +160,9 @@ and diffs the golden outputs, including `Nat.gcd_self`, the names owned by
 also checks reverse maps and generated lexical fixtures with Agda, and
 that `--version` prints `VERSION`.  It needs no Mathlib cache; Lake still
 clones the source dependencies named in the manifest on a fresh checkout.
+Its checks come in named parts, each assigned to a shard and each printing
+its time when it passes; `make test-translator SHARD=K/N` runs shard K's
+parts alone, as each job of the CI lane does.
 `make test` includes both this harness and the Python suite;
 `make test-python` runs the Python suite alone, which also checks the
 module map against this directory.

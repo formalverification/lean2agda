@@ -27,9 +27,12 @@ section before changing anything structural.
    `translator/lean-toolchain` agrees with `lean-toolchain`.  CI runs it on every
    pull request, in the `nix` job of `.github/workflows/ci.yml`, with
    `nix develop --ignore-environment --keep HOME` so that the runner's
-   own python3, gh, jq and git cannot stand in for the shell's.  The same
-   command runs `make corpus-check` and `make test`; later checks join
-   it rather than a second job.
+   own python3, gh, jq and git cannot stand in for the shell's.  The
+   job is a matrix whose jobs run side by side, each entering the same
+   shell (M2-17): one runs `make doctor corpus-check test-python`, and
+   one per shard runs `make test-translator SHARD=K/N`.  A later check
+   joins a job's command or a part of `translator/tests/run.sh`, not a
+   job of its own.
 +  Type-check one Agda file inside the shell with `agda path/File.agda`;
    the shell's `agda` is a wrapper that passes the project-local
    `--library-file`, so a bare system `agda` would see no libraries.
@@ -40,7 +43,11 @@ section before changing anything structural.
    DIR` emitted, module by module (`docs/translator/modules.md`).
    `make test` runs the Python suite under `scripts/python/tests/` and
    the translator's semantic and golden tests under `translator/tests/`;
-   `make test-python` and `make test-translator` run them separately.  The translator's harness,
+   `make test-python` and `make test-translator` run them separately.
+   `run.sh` comes in named parts, each assigned to one of its shards
+   and each printing its time; `SHARD=K/N` runs shard K's parts alone,
+   as each CI job does, and the Python suite checks that the workflow
+   names every shard once.  The translator's harness,
    `translator/tests/run.sh`, runs `lake test` (`make test-unit`), which
    builds and runs the executable `unittests` over the Lean unit checks
    (`translator/tests/UnitTests.lean` names them), every check at every
@@ -192,11 +199,14 @@ before any pull request.  The committed skills `project-setup` and
 +  The default shell needs about 11 GB in the store plus, on a cold
    run, a second copy of the unpacked Lean release while lean4-nix
    builds it.  The GitHub runner had about 14 GB of free disk in October
-   2026 and 86 GB from November (run `42550014869`: 86 GB before the
-   `nix` job deletes the runner image's largest preinstalled toolchains,
-   112 GB after, 101 GB once the shell is in), so the binding limit is
-   now the job's time, not its disk.  Keep Mathlib's cache and other
-   large downloads out of the `nix` job; the `goldens` workflow fetches
+   2026 and 86 to 88 GB from November (run `42550014869`: 86 GB free,
+   112 GB once a step had deleted the runner image's largest
+   preinstalled toolchains, 101 GB once the shell was in), so the
+   binding limit is now the job's time, not its disk.  The `nix` jobs
+   no longer delete those toolchains (M2-17: on run `49219516789` that
+   step took 69 s, with 87 GB free before it, and the job used 11 GB).
+   Keep Mathlib's cache and other large downloads out of the `nix`
+   jobs; the `goldens` workflow fetches
    the cache and prints the runner's disk and memory first (run
    `45520228058`: 4 processors, 16 GB of memory, 88 GB free, 113 GB
    after the deletions, 96 GB with the shell and the cache).
