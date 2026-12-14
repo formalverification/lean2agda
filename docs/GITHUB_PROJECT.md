@@ -417,6 +417,7 @@ graph TD
   M2_11["M2-11 Translator engineering standards"]
   M2_15["M2-15 The three largest corpus closures"]
   M2_16["M2-16 The refusal loop and a dependent only dropped"]
+  M2_17["M2-17 The Nix lane as parallel jobs"]
   M2_1 --> M2_2 --> M2_3
   M2_3 --> M2_4 --> M2_5
   M2_3 --> M2_6
@@ -426,6 +427,7 @@ graph TD
   M2_9 --> M2_10
   M2_9 --> M2_15
   M2_9 --> M2_16
+  M2_9 --> M2_17
   M2_1 --> M2_11
 ```
 

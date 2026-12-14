@@ -28,6 +28,9 @@
 #                  (default: all)
 #   RESULTS        directory where goldens keeps each tree's work and the
 #                  tables (default: a scratch directory, removed)
+#   SHARD          K/N: test-translator runs only shard K of the N shards
+#                  of translator/tests/run.sh, as each CI job does
+#                  (default: every shard)
 #   GHPROJECT_DIR  engine checkout path (checkout channel only)
 #   NO_ENV_PREFIX  set (to anything) wherever gh authenticates *through*
 #                  GH_TOKEN/GITHUB_TOKEN; GitHub Actions included.
@@ -45,6 +48,7 @@ JOBS ?=
 ATLAS ?=
 GOLDENS ?=
 RESULTS ?=
+SHARD ?=
 
 FLAGS := $(if $(REPO),--repo $(REPO)) $(if $(NO_ENV_PREFIX),--no-env-prefix)
 
@@ -156,8 +160,8 @@ test: test-python test-translator ## Run the Python suite and translator tests
 test-python: ## Run the Python test suite without Lean or Agda
 	$(PYTHON) -m unittest discover -s scripts/python/tests -t scripts/python
 
-test-translator: ## Check translator semantics, golden outputs, and command-line failures
-	LAKE="$(LAKE)" LEAN="$(LEAN)" AGDA="$(AGDA)" bash translator/tests/run.sh
+test-translator: ## Check translator semantics, golden outputs, and command-line failures (SHARD=K/N: one shard)
+	LAKE="$(LAKE)" LEAN="$(LEAN)" AGDA="$(AGDA)" SHARD="$(SHARD)" bash translator/tests/run.sh
 
 # test-translator runs this too, before the checks that need Agda.
 test-unit: ## Run the translator's Lean unit checks alone (lake test in translator/)

@@ -10,6 +10,9 @@ Description:
 """
 from __future__ import annotations
 
+import os
+import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -38,6 +41,7 @@ from standards_check import (
     python_definitions,
     relative_links,
     required_paths,
+    shard_problems,
     split_row,
     uses_effects,
     version_problems,
@@ -269,16 +273,75 @@ class TestVersion(unittest.TestCase):
                              ("translator/VERSION: must hold one line, MAJOR.MINOR.PATCH",), text)
 
 
+class TestShards(unittest.TestCase):
+    HARNESS: str = ("shards=2\n"
+                    "part 1 unit unit_checks\n"
+                    "part 2 kinds check_tree kinds TranslatorTests.Input.Kinds\n"
+                    "part 1 cli \\\n  command_line\n")
+    WORKFLOW: str = ("          - name: translator, shard 1 of 2\n"
+                     "            command: make test-translator SHARD=1/2\n"
+                     "          - name: translator, shard 2 of 2\n"
+                     "            command: make test-translator SHARD=2/2\n")
+
+    def test_every_shard_named_once(self) -> None:
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW), ())
+
+    def test_a_shard_left_out(self) -> None:
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW.replace("SHARD=2/2", "")), (
+            ".github/workflows/ci.yml: names SHARD=1/2, and translator/tests/run.sh has 2 shards:"
+            " name SHARD=K/2 once for each K from 1 to 2",))
+
+    def test_a_shard_named_twice_or_with_another_count(self) -> None:
+        for workflow in (self.WORKFLOW + "SHARD=2/2\n", self.WORKFLOW.replace("/2", "/3"), ""):
+            self.assertEqual(len(shard_problems(self.HARNESS, workflow)), 1, workflow)
+
+    def test_the_harness_count_parts_and_names(self) -> None:
+        self.assertEqual(shard_problems("part 1 unit u\n", self.WORKFLOW),
+                         ("translator/tests/run.sh: must declare shards=N on one line",))
+        self.assertEqual(shard_problems(self.HARNESS.replace("part 2 kinds", "part 3 kinds"), self.WORKFLOW), (
+            "translator/tests/run.sh: part kinds names shard 3 of 2",
+            "translator/tests/run.sh: shard 2 of 2 has no part"))
+        self.assertEqual(shard_problems(self.HARNESS.replace("part 1 cli", "part 1 unit"), self.WORKFLOW),
+                         ("translator/tests/run.sh: part unit is named twice",))
+
+    def test_a_leading_zero(self) -> None:
+        """run.sh compares shard numbers as text, so each of these would
+        run a part in no job, or no part in a job, while the numbers
+        agree (Copilot's review of PR 103)."""
+        self.assertEqual(shard_problems(self.HARNESS.replace("part 2 kinds", "part 02 kinds"), self.WORKFLOW),
+                         ("translator/tests/run.sh: part kinds names shard 02, with a leading zero",))
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW.replace("SHARD=1/2", "SHARD=01/2")),
+                         (".github/workflows/ci.yml: SHARD=01/2 has a leading zero",))
+        self.assertEqual(shard_problems(self.HARNESS, self.WORKFLOW.replace("SHARD=1/2", "SHARD=1/02")),
+                         (".github/workflows/ci.yml: SHARD=1/02 has a leading zero",))
+        self.assertEqual(shard_problems(self.HARNESS.replace("shards=2", "shards=02"), self.WORKFLOW),
+                         ("translator/tests/run.sh: shards=02 has a leading zero",))
+
+
 class TestTheRepository(unittest.TestCase):
     """The checks on the tree this file sits in.  A failure names each
     problem: a module without its row in the map, a stale row, a header,
-    or a version the changelog does not name."""
+    a version the changelog does not name, or a shard of the translator's
+    tests the workflow does not run."""
 
     def test_the_tree_meets_the_standards(self) -> None:
         result = check_tree(ROOT)
         self.assertTrue(result.is_ok, str(result.unwrap_err()) if result.is_err else "")
         problems = result.unwrap()
         self.assertEqual(problems, (), "\n" + "\n".join(problems))
+
+    def test_the_harness_refuses_a_shard_it_would_skip(self) -> None:
+        """run.sh stops with exit 2, before it builds anything, on a SHARD
+        that is not K/N in plain decimal with its own N: with a leading
+        zero it once ran no part and passed (Copilot's review of PR 103)."""
+        harness = ROOT / "translator/tests/run.sh"
+        n = int(re.findall(r"^shards=([0-9]+)$", harness.read_text(encoding="utf-8"), re.MULTILINE)[0])
+        for shard in (f"01/{n}", f"08/{n}", f"1/0{n}", f"0/{n}", f"{n + 1}/{n}", f"1/{n + 1}", "x", f"1/{n}x"):
+            run = subprocess.run(["bash", str(harness)],
+                                 env={**os.environ, "SHARD": shard},
+                                 capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual((run.returncode, run.stdout), (2, ""), shard)
+            self.assertIn(f"SHARD={shard}: run.sh has", run.stderr)
 
 
 if __name__ == "__main__":
