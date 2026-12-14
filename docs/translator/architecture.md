@@ -143,6 +143,7 @@ each module in dependency order.
 | `read_tree` | `scripts/python/agda_check.py` | the directory `--out` wrote | the `Tree`: each module's `Source` and the import graph |
 | `check_tree` | `scripts/python/agda_check.py` | the tree, by `execute`, `-j N` at a time | each module checked once, timed and measured by `measured_run` (`make check-output`) |
 | `prune_tree` | `scripts/python/agda_check.py` | a scratch copy of the tree, under `--refusals` | each module's `Pruned`, by `prune_module` on `check_module`, in dependency order; `requests` then asks for a further pass while a refusal names another module's theorem |
+| `refusal_loop` | `scripts/python/agda_check.py` | the tree, under `--refusals` | the `Loop`: `prune_tree`'s passes over fresh copies, the `Unfoldings` of each from `advance` (what `requests` asks for, what `in_vain_unfolds` undoes, and once more what a pass `only_dropped`), at most `pass_bound` of them |
 
 The listing and `--stats` describe the closure as loaded; the sidecars and
 the scaffold describe the shared closure, so that they cover the
@@ -194,6 +195,8 @@ structures are, and each Python one is a frozen dataclass.
 | `Tree` | `scripts/python/agda_check.py` | `read_tree` | `check_tree`, `prune_tree` |
 | `Pruned` | `scripts/python/agda_check.py` | `prune_module` | `write_listings`, `format_pruned`, `requests` |
 | `Unfold` | `scripts/python/agda_check.py` | `requests` | `unfold_modules`, `injections` |
+| `Unfoldings` | `scripts/python/agda_check.py` | `advance` | `refusal_loop`, `active`, `pass_bound` |
+| `Loop` | `scripts/python/agda_check.py` | `refusal_loop` | `main`: `summed`, `format_pruned`, `write_listings` |
 
 Between the translator and what reads its output, the data are files, as
 follows:

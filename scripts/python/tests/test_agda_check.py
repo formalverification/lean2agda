@@ -21,6 +21,7 @@ import threading
 import time
 import unittest
 from dataclasses import replace
+from unittest import mock
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
@@ -28,8 +29,8 @@ from _utils.pipeline_types import ErrorType, PipelineError, Result
 from agda_check import (
     Progress, Pruned, Source, Span, assemble, blocked, build_tree, capped, check_tree, dependents,
     execute, exit_status, find_cycle, foreign_names, named, format_summary, format_table, launchable,
-    Tree, Unfold, in_vain_unfolds, injections, keep_target, measured_run, merged, module_run,
-    next_requests, parse_args,
+    Tree, Unfold, Unfoldings, active, advance, in_vain_unfolds, injections, keep_target, measured_run,
+    merged, module_run, next_requests, only_dropped, parse_args, pass_bound, refusal_loop,
     parse_source, positive, predropped, prune_tree, read_tree, requests, simulate, skipped, strays, summed,
     sum_counts, topological, types_only_tree, unfold_modules, without,
 )
@@ -393,6 +394,54 @@ class TestUnfoldingAcrossModules(unittest.TestCase):
         self.assertEqual([(u.theorem, u.dependent) for u in fresh], [("t2", "first"), ("t2", "user")])
         self.assertEqual(vain, frozenset())
 
+    def test_only_dropped(self) -> None:
+        one = Unfold("U.A", "thm", "U.B", "user", "UnequalTerms", "thm != x")
+        key = frozenset({unfold_key_of(one)})
+        def with_events(*events: Event) -> dict[str, Pruned]:
+            pruned = self.pruned()
+            b = pruned["U.B"].state
+            return dict(pruned, **{"U.B": replace(pruned["U.B"], state=State(b.items, (False,), events))})
+        dropped = Event("dropped", "user", "", "")
+        refused = Event("refused value", "user", "UnequalTerms", "again")
+        self.assertEqual(only_dropped((one,), key, with_events(dropped)), key)
+        # Refused, then dropped with what it names: Agda checked it.
+        self.assertEqual(only_dropped((one,), key, with_events(refused, dropped)), frozenset())
+        self.assertEqual(only_dropped((one,), key, with_events(refused)), frozenset())
+        # A dependent of the same name dropped in another module is not it.
+        elsewhere = dict(with_events(), **{"U.C": replace(self.pruned()["U.C"], state=State((), (), (dropped,)))})
+        self.assertEqual(only_dropped((one,), key, elsewhere), frozenset())
+        # Only the unfoldings named are judged.
+        self.assertEqual(only_dropped((one,), frozenset(), with_events(dropped)), frozenset())
+
+    def test_an_unfolding_whose_dependent_was_only_dropped_may_be_asked_for_again(self) -> None:
+        # Issue M2-16: a pass drops the dependent, through another module's
+        # refused type, while its theorem is transparent.  The pass undoes
+        # the unfolding, but the next pass, which refuses the dependent
+        # naming the theorem again, asks for it once more.
+        one = Unfold("U.A", "thm", "U.B", "user", "UnequalTerms", "thm != x")
+        key = unfold_key_of(one)
+        b = self.pruned()["U.B"].state
+        dropping = dict(self.pruned(), **{"U.B": replace(self.pruned()["U.B"], state=State(
+            b.items, (False,), (Event("dropped", "user", "", ""),)))})
+        held = advance(self.tree, dropping, Unfoldings((one,)))
+        self.assertEqual(held, Unfoldings((one,), frozenset({key}), frozenset({key})))
+        self.assertEqual(active(held), ())
+        again = advance(self.tree, self.pruned(), held)
+        self.assertEqual(again, Unfoldings((one,), frozenset(), frozenset(), frozenset({key})))
+        self.assertEqual(active(again), (one,))
+        # Dropped a second time: undone, and never asked for a third.
+        last = advance(self.tree, dropping, again)
+        self.assertEqual(last, Unfoldings((one,), frozenset({key}), frozenset(), frozenset({key})))
+        self.assertIsNone(advance(self.tree, self.pruned(), last))
+        # Refused all the same: undone for good, as before.
+        refused = advance(self.tree, self.pruned(detail="nothing named"), Unfoldings((one,)))
+        self.assertEqual(refused, Unfoldings((one,), frozenset({key})))
+        self.assertIsNone(advance(self.tree, self.pruned(), refused))
+        # Nothing new and nothing in vain: the loop ends.
+        checked = dict(self.pruned(), **{"U.B": replace(self.pruned()["U.B"], state=State(b.items, (True,), ()))})
+        self.assertIsNone(advance(self.tree, checked, Unfoldings((one,))))
+        self.assertEqual(pass_bound(Unfoldings((one,))), 5)
+
     def test_unfold_modules(self) -> None:
         module = Module("U.A", "header", (self.theorem, parse_item("thm2 : T\nthm2 = t")))
         out = unfold_modules({"U.A": module}, (Unfold("U.A", "thm", "U.B", "user", "E", "m"),))["U.A"]
@@ -416,6 +465,106 @@ class TestUnfoldingAcrossModules(unittest.TestCase):
         first = {"U.A": Pruned("U.A", "one", frozenset(), 3, 1.5, 100)}
         second = {"U.A": Pruned("U.A", "two", frozenset(), 2, 1.0, 80)}
         self.assertEqual(summed((first, second)), {"U.A": Pruned("U.A", "two", frozenset(), 5, 2.5, 100)})
+
+
+def unfold_key_of(u: Unfold) -> tuple[str, str, str]:
+    return (u.module, u.theorem, u.dependent)
+
+
+# A tree for the loop over passes: U.A has two theorems and `bad`, whose
+# type a fake Agda refuses while `thm2` is transparent (as a heap
+# exhaustion would be); U.B's `user1` needs `thm1` and names `bad`, so
+# that the pass refusing `bad` drops it; `user2` is refused whatever
+# unfolds, naming `thm2` while it is opaque.
+LOOP_A = module_text("U.A", body=(
+    "postulate T : Set\n\npostulate t : T\n\n"
+    "-- theorem\nopaque\n  thm1 : T\n  thm1 = t\n\n"
+    "-- theorem\nopaque\n  thm2 : T\n  thm2 = t\n\n"
+    "bad : T\nbad = t\n"))
+LOOP_B = module_text("U.B", ["U.A"], body="user1 : U.A.T\nuser1 = U.A.bad\n\nuser2 : U.A.T\nuser2 = U.A.t\n")
+
+
+class TestTheLoopOverPasses(unittest.TestCase):
+    """refusal_loop, driven by a fake Agda that answers from the text of
+    the scratch tree, with a hard limit of its own on runs, so that a loop
+    that does not end fails instead of hanging."""
+
+    def loop(self, a: str, b: str, limit: int = 60) -> tuple[Result, list[str]]:
+        runs: list[str] = []
+
+        def transparent_in(text: str, theorem: str) -> bool:
+            return f"\n{theorem} = t" in text
+
+        def runner(command: Sequence[str], cwd: Path, timeout: float) -> tuple:
+            if len(runs) >= limit:
+                raise AssertionError(f"the fake Agda ran {limit} times")
+            path = command[-1]
+            runs.append(path)
+            text = (cwd / path).read_text()
+            if path == "U/A.agda":
+                if transparent_in(text, "thm2") and "\nbad : T" in text:
+                    return failed(f"/s/{path}:{line_of(text, 'bad : T')}.1-9: error: [HeapExhausted]\nheap\n"), 9
+                return passed(command), 1
+            imported = (cwd / "U" / "A.agda").read_text()
+            for user, theorem in (("user1", "thm1"), ("user2", "thm2")):
+                if f"\n{user} = " not in text or (user == "user1" and transparent_in(imported, "thm1")):
+                    continue
+                said = "nothing named" if transparent_in(imported, theorem) else f"U.A.{theorem} != x of type T"
+                line = line_of(text, f"{user} = ")
+                return failed(f"/s/{path}:{line}.1-9: error: [UnequalTerms]\n{said}\nwhen x\n"), 1
+            return passed(command), 1
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "U").mkdir()
+            (root / "U" / "A.agda").write_text(a)
+            (root / "U" / "B.agda").write_text(b)
+            tree = read_tree(root).unwrap()
+            ticks = iter(range(10_000))
+            looped = refusal_loop(tree, root, runner, lambda: float(next(ticks)), "agda", 1, 60.0, "8G", False)
+        return looped, runs
+
+    def test_a_dependent_dropped_by_another_modules_refusal_keeps_its_unfolding(self) -> None:
+        # Pass 1 asks for thm1 and thm2; pass 2 refuses bad's type, which
+        # drops user1, and refuses user2 all the same, so both unfoldings
+        # are undone; pass 3 refuses user1 naming thm1 again and asks for
+        # it once more; pass 4 checks user1.  The loop as it stood ended
+        # after pass 3, with user1 refused.
+        looped, _ = self.loop(LOOP_A, LOOP_B)
+        passes = looped.unwrap().passes
+        self.assertEqual(len(passes), 4)
+        final = passes[-1]
+        self.assertEqual(final["U.A"].dead, frozenset())
+        self.assertIn("unfolded UnequalTerms thm1 for user1\n", final["U.B"].listing)
+        self.assertIn("unfolded UnequalTerms thm2 for user2, in vain\n", final["U.B"].listing)
+        self.assertNotIn("refused value UnequalTerms user1", final["U.B"].listing)
+        self.assertTrue(final["U.B"].listing.startswith("checked 2 of 2 declarations"), final["U.B"].listing)
+        self.assertIn("dropped user1", passes[1]["U.B"].listing)
+
+    def test_a_dependent_its_own_unfolding_drops_ends_within_the_bound(self) -> None:
+        # thm2's transparency drops user2 itself, every time: asked for in
+        # pass 1, undone in pass 2, asked for again in pass 3, undone for
+        # good in pass 4, and pass 5 ends the loop with user2 refused, as
+        # pass_bound allows for one unfolding.
+        b = module_text("U.B", ["U.A"], body="user2 : U.A.T\nuser2 = U.A.bad\n")
+        looped, _ = self.loop(LOOP_A, b)
+        passes = looped.unwrap().passes
+        self.assertEqual(len(passes), 5)
+        self.assertEqual([("dropped user2" in p["U.B"].listing) for p in passes], [False, True, False, True, False])
+        self.assertIn("refused value UnequalTerms user2", passes[-1]["U.B"].listing)
+        self.assertEqual(passes[-1]["U.A"].dead, frozenset())
+
+    def test_a_loop_past_its_bound_stops_with_an_error(self) -> None:
+        # A defective advance that reports progress and changes nothing:
+        # the loop stops after pass_bound passes, here five for one
+        # unfolding, with an error, rather than run on.
+        real = advance
+        def defective(tree: Tree, pruned: Mapping[str, Pruned], unfoldings: Unfoldings) -> Unfoldings:
+            return real(tree, pruned, unfoldings) or unfoldings
+        b = module_text("U.B", ["U.A"], body="user2 : U.A.T\nuser2 = U.A.bad\n")
+        with mock.patch("agda_check.advance", defective):
+            looped, _ = self.loop(LOOP_A, b)
+        self.assertEqual(looped.unwrap_err(), "the loop did not converge: 5 passes, 1 unfoldings asked for")
 
 
 class TestRefusalsOverATree(unittest.TestCase):

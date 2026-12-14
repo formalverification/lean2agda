@@ -212,10 +212,23 @@ scheduler stays in one place.
    its own.  An unfolding whose dependent the pass refuses all the same,
    with nothing more to ask for, is in vain, and once no claim on its
    theorem is left the next pass leaves it opaque, as the loop undoes one
-   within a module ([#31]).  Each pass adds an unfolding or undoes one,
-   never the same twice, so the passes end; the summary line counts them
-   when there are more than one, and each module's runs and seconds are
-   summed over them.  Which dependent records an unfolding in vain
+   within a module ([#31]).  A pass that only dropped the dependent,
+   because a declaration it names was refused its type there or in a
+   module it imports, never checked it; the next pass undoes the
+   unfolding all the same, since what dropped the dependent may be what
+   the unfolding broke, but a later pass that refuses the dependent
+   naming the theorem asks for it once more, and the pass after decides
+   ([#100]: a heap exhaustion in `Init.Prelude`, caused by other
+   unfoldings of the same pass, had cost `iInf_subtype'` its unfolding
+   of `Subtype.property` for good).  Every pass but the last adds an
+   unfolding or undoes one, and each is added at most twice and undone
+   at most twice, so with n unfoldings asked for there are at most
+   4n + 1 passes, and a loop past that bound stops with an error; the
+   summary line counts the passes when there are more than one, and
+   each module's runs and seconds are summed over them.  Within a module
+   a drop needs no such rule: a declaration the loop drops stays dropped
+   for the rest of that module's run, so no later run could check it
+   with the theorem it asked for.  Which dependent records an unfolding in vain
    depends on the order in which dependents meet its theorem, which a
    split changes, so the harness compares a split tree with the uncut one
    on outcomes and on the unfoldings that helped (`check_split`).  A first version unfolded only within
@@ -342,6 +355,7 @@ python3 ../scripts/python/agda_check.py --fresh -j 8 kept
 [#83]: https://github.com/formalverification/lean2agda/pull/83
 [#84]: https://github.com/formalverification/lean2agda/pull/84
 [#31]: https://github.com/formalverification/lean2agda/issues/31
+[#100]: https://github.com/formalverification/lean2agda/issues/100
 [naming]: naming.md
 [printing]: printing.md
 [printing-literals]: printing.md#literals

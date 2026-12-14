@@ -47,11 +47,22 @@ Description:
     for nothing more, is in vain, and once no claim on its theorem is
     left the next pass leaves it opaque again, as scaffold_check.py does
     within a module (`in_vain_unfolds`); another dependent may then ask
-    for it.  The listing of each module is
-    scaffold_check.py's, and a line per count sums them over the tree.  `--listings OUT` writes each module's listing beside its
-    path under OUT (`U/Init/Core.checked.txt`) and the sums to
-    OUT/checked.txt; `--keep OUT` copies the final tree there, which the
-    default mode can then time without the loop (an OUT holding modules
+    for it.  A pass that only dropped the dependent, because a
+    declaration it names was refused its type, never checked it, and
+    says nothing of the unfolding: the next pass undoes it all the same,
+    since what dropped the dependent may be what the unfolding broke,
+    but the dependent may ask for it once more when a later pass refuses
+    it naming the theorem (`advance`).  Every pass but the last adds an
+    unfolding or undoes one, and each is added at most twice and undone
+    at most twice, so with n unfoldings asked for there are at most
+    4n + 1 passes; a loop past that bound, which only a defect of the
+    checker can reach, stops with an error (`refusal_loop`).  The
+    listing of each module is scaffold_check.py's, and a line per count
+    sums them over the tree.  `--listings OUT` writes each module's
+    listing beside its path under OUT (`U/Init/Core.checked.txt`) and
+    the sums to OUT/checked.txt; `--keep OUT` copies the final tree
+    there, which the default mode can then time without the loop (an
+    OUT holding modules
     outside the tree is refused, since the next read of it would take
     them in).  `--types-only` keeps
     in each module what scaffold_check.py's `--types-only` keeps, and
@@ -794,7 +805,8 @@ def in_vain_unfolds(active: Sequence[Unfold], pending: Sequence[Unfold],
     next pass leaves a theorem opaque once no active unfolding claims it,
     as scaffold_check.py puts a theorem unfolded in vain back in its
     opaque block, so that no later declaration sees a proof that helped
-    nothing."""
+    nothing.  One whose dependent was only dropped may be asked for once
+    more (`only_dropped`, `advance`)."""
     gone = {(m, e.name) for m, p in pruned.items() if p.state is not None
             for e in p.state.events if e.action in ("refused value", "refused type", "dropped")}
     asking = {(u.at, u.dependent) for u in pending}
@@ -802,17 +814,87 @@ def in_vain_unfolds(active: Sequence[Unfold], pending: Sequence[Unfold],
                      if (u.at, u.dependent) in gone and (u.at, u.dependent) not in asking)
 
 
+def only_dropped(unfolds: Sequence[Unfold], keys: frozenset[tuple[str, str, str]],
+                 pruned: Mapping[str, Pruned]) -> frozenset[tuple[str, str, str]]:
+    """Of the unfoldings `keys` names, those whose dependent the pass
+    dropped without refusing it: dropped before Agda ran, because a
+    module it imports dropped what it names, or in its own module's
+    loop, because a declaration it refers to was refused its type.  Agda
+    never checked such a dependent, so the pass says nothing of whether
+    the unfolding helped."""
+    def acted(actions: tuple[str, ...]) -> set[tuple[str, str]]:
+        return {(m, e.name) for m, p in pruned.items() if p.state is not None
+                for e in p.state.events if e.action in actions}
+    refused = acted(("refused value", "refused type"))
+    dropped = acted(("dropped",))
+    return frozenset(unfold_key(u) for u in unfolds if unfold_key(u) in keys
+                     and (u.at, u.dependent) in dropped and (u.at, u.dependent) not in refused)
+
+
 def next_requests(tree: Tree, pruned: Mapping[str, Pruned], unfolds: Sequence[Unfold],
-                  inactive: frozenset[tuple[str, str, str]]) -> tuple[tuple[Unfold, ...], frozenset[tuple[str, str, str]]]:
+                  inactive: frozenset[tuple[str, str, str]],
+                  again: frozenset[tuple[str, str, str]] = frozenset()
+                  ) -> tuple[tuple[Unfold, ...], frozenset[tuple[str, str, str]]]:
     """What the next pass changes: the unfoldings it adds, every request
-    of a dependent that has not asked for that theorem before (several
+    of a dependent that has not asked for that theorem before, or whose
+    unfolding of it is undone and may be asked for `again` (several
     dependents may claim one theorem, so that their chains run side by
     side and each records its own), and the active ones it undoes, made in
     vain."""
-    asked = {unfold_key(u) for u in unfolds}
+    asked = {unfold_key(u) for u in unfolds} - again
     pending = tuple(u for u in requests(tree, pruned) if unfold_key(u) not in asked)
     active = tuple(u for u in unfolds if unfold_key(u) not in inactive)
     return pending, in_vain_unfolds(active, pending, pruned)
+
+
+@dataclass(frozen=True)
+class Unfoldings:
+    """The loop's unfoldings across modules, between two passes: every one
+    asked for, in the order first asked, whose events the listings
+    record; those undone; those undone in a pass that only dropped their
+    dependent, which it may ask for once more (`only_dropped`); and those
+    asked for that second time, which no pass gives a third."""
+
+    made: tuple[Unfold, ...] = ()
+    undone: frozenset[tuple[str, str, str]] = frozenset()
+    again: frozenset[tuple[str, str, str]] = frozenset()
+    retried: frozenset[tuple[str, str, str]] = frozenset()
+
+
+def active(unfoldings: Unfoldings) -> tuple[Unfold, ...]:
+    """The unfoldings the next pass makes: those asked for and not undone."""
+    return tuple(u for u in unfoldings.made if unfold_key(u) not in unfoldings.undone)
+
+
+def advance(tree: Tree, pruned: Mapping[str, Pruned], unfoldings: Unfoldings) -> Optional[Unfoldings]:
+    """The unfoldings of the next pass, or None when the pass asked for
+    nothing new and made no unfolding in vain, so that the loop ends.  A
+    pass adds what its refusals ask for (`next_requests`) and undoes what
+    it made in vain (`in_vain_unfolds`).  One undone because the pass only
+    dropped its dependent may be asked for once more, when a later pass
+    checks the dependent and refuses it naming the theorem: undoing it
+    removes whatever the unfolding broke that dropped the dependent, and
+    the second request lets a pass in which the dependent is checked
+    decide."""
+    new, vain = next_requests(tree, pruned, unfoldings.made, unfoldings.undone, unfoldings.again)
+    if not new and not vain:
+        return None
+    fresh = {unfold_key(u): u for u in new}
+    known = {unfold_key(u) for u in unfoldings.made}
+    asked_again = frozenset(fresh) & unfoldings.again
+    made = (tuple(fresh.get(unfold_key(u), u) for u in unfoldings.made)
+            + tuple(u for k, u in fresh.items() if k not in known))
+    retried = unfoldings.retried | asked_again
+    dropped = only_dropped(active(unfoldings), vain, pruned)
+    return Unfoldings(made, (unfoldings.undone - asked_again) | vain,
+                      (unfoldings.again - asked_again) | (dropped - retried), retried)
+
+
+def pass_bound(unfoldings: Unfoldings) -> int:
+    """The most passes the loop makes with these unfoldings asked for:
+    every pass but the last adds an unfolding or undoes one, and each is
+    added at most twice and undone at most twice (`advance`)."""
+    return 4 * len(unfoldings.made) + 1
 
 
 def unfold_modules(modules: Mapping[str, Module], unfolds: Sequence[Unfold]) -> dict[str, Module]:
@@ -926,6 +1008,55 @@ def prune_tree(tree: Tree, root: Path, scratch: Path, runner: MeasuredRunner, cl
     return results, clock() - start
 
 
+@dataclass(frozen=True)
+class Loop:
+    """What the refusal loop over a tree did: each pass's modules, the
+    wall time of the passes, and the copy of the final tree to `--keep`."""
+
+    passes: tuple[dict[str, Pruned], ...]
+    wall: float
+    kept: Result[None, str]
+
+
+def refusal_loop(tree: Tree, root: Path, runner: MeasuredRunner, clock: Clock, agda: str, jobs: int,
+                 timeout: float, heap: str, messages: bool,
+                 prepare: Callable[[Path], Result[None, str]] = lambda _: Result.ok(None),
+                 keep: Optional[Path] = None) -> Result[Loop, str]:
+    """Passes over the tree until no refusal names a theorem another
+    module could unfold and no unfolding is in vain (`advance`), or a
+    module's loop stops with an error.  Each pass starts from a fresh copy
+    of the tree under `root`, which `prepare` restricts, with the theorems
+    of the active unfoldings transparent.  Dependents' chains run side by
+    side, so there are about as many passes as the longest chain has
+    steps; every pass but the last adds an unfolding or undoes one, each
+    at most twice, so with n unfoldings asked for there are at most
+    4n + 1 passes (`pass_bound`), and a loop past that bound, which only
+    a defect of the checker can reach, stops with an error."""
+    unfoldings = Unfoldings()
+    passes: list[dict[str, Pruned]] = []
+    wall = 0.0
+    while True:
+        with tempfile.TemporaryDirectory(prefix="agda-check-") as scratch:
+            wanted = active(unfoldings)
+            copied = copy_tree(tree, root, Path(scratch)).and_then(lambda _: prepare(Path(scratch))).and_then(
+                lambda _: restrict_tree(tree, Path(scratch), lambda ms: unfold_modules(ms, wanted))
+                if wanted else Result.ok(None))
+            if copied.is_err:
+                return Result.err(copied.unwrap_err())
+            done, seconds = prune_tree(tree, root, Path(scratch), runner, clock, agda, jobs, timeout, heap,
+                                       messages, injections(unfoldings.made))
+            passes.append(done)
+            wall += seconds
+            following = advance(tree, done, unfoldings)
+            if following is None or any(p.error for p in done.values()):
+                kept = copy_tree(tree, Path(scratch), keep) if keep else Result.ok(None)
+                return Result.ok(Loop(tuple(passes), wall, kept))
+            if len(passes) >= pass_bound(following):
+                return Result.err(f"the loop did not converge: {len(passes)} passes, "
+                                  f"{len(following.made)} unfoldings asked for")
+            unfoldings = following
+
+
 # ---------------------------------------------------------------------------
 # The command line
 # ---------------------------------------------------------------------------
@@ -985,41 +1116,21 @@ def main(argv: Sequence[str]) -> int:
     if target.is_err:
         print(f"agda_check: {target.unwrap_err()}", file=sys.stderr)
         return 1
-    # Passes until no refusal names a theorem another module could unfold
-    # and no unfolding is in vain: each pass starts from a fresh copy, with
-    # the theorems earlier passes asked for transparent but those undone,
-    # and each adds an unfolding or undoes one, never the same twice, so
-    # the passes end; dependents' chains run side by side, so there are
-    # about as many passes as the longest chain has steps.
-    unfolds: tuple[Unfold, ...] = ()
-    inactive: frozenset[tuple[str, str, str]] = frozenset()
-    passes: list[dict[str, Pruned]] = []
-    wall = 0.0
-    while True:
-        with tempfile.TemporaryDirectory(prefix="agda-check-") as scratch:
-            wanted = tuple(u for u in unfolds if unfold_key(u) not in inactive)
-            copied = copy_tree(tree, root, Path(scratch)).and_then(
-                lambda _: restrict_tree(tree, Path(scratch), rewrites_removed) if args.without_rewrite
-                else Result.ok(None)).and_then(
-                lambda _: restrict_tree(tree, Path(scratch)) if args.types_only else Result.ok(None)).and_then(
-                lambda _: restrict_tree(tree, Path(scratch), lambda ms: unfold_modules(ms, wanted))
-                if wanted else Result.ok(None))
-            if copied.is_err:
-                print(f"agda_check: {copied.unwrap_err()}", file=sys.stderr)
-                return 1
-            done, seconds = prune_tree(tree, root, Path(scratch), measured_run, real_clock, args.agda,
-                                       args.jobs, args.timeout, args.heap, args.messages, injections(unfolds))
-            passes.append(done)
-            wall += seconds
-            new, vain = next_requests(tree, done, unfolds, inactive)
-            if (not new and not vain) or any(p.error for p in done.values()):
-                kept = copy_tree(tree, Path(scratch), args.keep) if args.keep else Result.ok(None)
-                break
-            unfolds, inactive = unfolds + new, inactive | vain
-    pruned = summed(passes)
+
+    def prepare(scratch: Path) -> Result[None, str]:
+        rewritten = restrict_tree(tree, scratch, rewrites_removed) if args.without_rewrite else Result.ok(None)
+        return rewritten.and_then(lambda _: restrict_tree(tree, scratch) if args.types_only else Result.ok(None))
+
+    looped = refusal_loop(tree, root, measured_run, real_clock, args.agda, args.jobs, args.timeout, args.heap,
+                          args.messages, prepare, args.keep)
+    if looped.is_err:
+        print(f"agda_check: {looped.unwrap_err()}", file=sys.stderr)
+        return 1
+    loop = looped.unwrap()
+    pruned = summed(loop.passes)
     listed = write_listings(tree, pruned, args.listings) if args.listings else Result.ok(None)
-    print(format_pruned(tree, pruned, args.jobs, wall, len(passes)), end="")
-    problems = [r.unwrap_err() for r in (kept, listed) if r.is_err]
+    print(format_pruned(tree, pruned, args.jobs, loop.wall, len(loop.passes)), end="")
+    problems = [r.unwrap_err() for r in (loop.kept, listed) if r.is_err]
     problems += [f"{p.name}: {p.error}" for p in pruned.values() if p.error]
     for problem in problems:
         print(f"agda_check: {problem}", file=sys.stderr)
