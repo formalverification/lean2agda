@@ -416,6 +416,7 @@ graph TD
   M2_10["M2-10 Differential comparison with lyphyser/lean2agda"]
   M2_11["M2-11 Translator engineering standards"]
   M2_15["M2-15 The three largest corpus closures"]
+  M2_16["M2-16 The refusal loop and a dependent only dropped"]
   M2_1 --> M2_2 --> M2_3
   M2_3 --> M2_4 --> M2_5
   M2_3 --> M2_6
@@ -424,6 +425,7 @@ graph TD
   M2_5 & M2_6 & M2_7 & M2_8 --> M2_9
   M2_9 --> M2_10
   M2_9 --> M2_15
+  M2_9 --> M2_16
   M2_1 --> M2_11
 ```
 
@@ -1208,6 +1210,33 @@ M2-9's goldens (`docs/performance.md`, "The three largest closures") pass for th
 ## Acceptance criteria
 
 - [ ] `make goldens` passes for all twelve corpus entries and the four `Init` fragments, and the goldens workflow runs them.
+
+---
+
+### Issue M2-16: The refusal loop undoes an unfolding whose dependent was only dropped (#100)
+
+**Labels:** `milestone-2-translator-core`, `translator`, `agda-output`
+
+## Description
+
+The refusal loop of `scripts/python/agda_check.py` judges an unfolding across modules in vain when, in the pass that holds the theorem transparent, its dependent is refused or dropped and asks for nothing new (`in_vain_unfolds`, [#22]'s loop with [#31]'s undoing), and it never asks for that unfolding again.  A dependent that was only dropped was never checked, so that pass says nothing about whether the unfolding helped; the unfolding is undone for good all the same.
+
+[#88] (pull request [#98]) found it in the golden `substructure-closure-le`.  `Mathlib.Order.CompleteLattice.Basic`'s `iInf_subtype'` asks for `Subtype.property`, and with it transparent checks in passes 2 and 3.  In pass 4 the loop also makes three of `Init.Prelude`'s lemmas transparent for `Init.Data.Nat.Div.Basic` (`Nat.div_rec_fuel_lemma`, `Nat.le_of_ble_eq_true`, `Nat.not_le_of_not_ble_eq_true`), and Agda exhausts its heap on `ByteArray.IsValidUTF8`'s type (exit 251, a peak of 8,489 MiB against the 8G bound; `docs/performance.md`, "What moves the numbers").  The type's refusal drops `String`, whose field names it since [#88], with `Lean.Name`, `Lean.Syntax` and what depends on them, `iInf_subtype'` among them.  The pass judges `Subtype.property`'s unfolding in vain with the others, pass 5 refuses `iInf_subtype'` again, and the loop ends with it refused.  With `Subtype.property` transparent alone in the loop's final tree, `iInf_subtype'` checks (Agda exits 0, in 7.8 s at 414 MiB).  On main before [#88], where `String` was a postulate that does not mention `ByteArray.IsValidUTF8`, the same loop keeps the unfolding: the golden lists it as not in vain.  [#98] charges the refusal to this issue in `translator/tests/refusal-classes.txt`.
+
+## Tasks
+
+- [ ] The loop no longer counts a dependent it only dropped as evidence that an unfolding was in vain, or asks once more for an unfolding undone that way, and still ends: the bound it keeps is stated in the docstring.
+- [ ] A unit test, with a fake runner whose pass drops the dependent through another module's refusal, that fails against the code as it stands.
+- [ ] `iInf_subtype'`'s rule removed from `refusal-classes.txt`, every golden regenerated, and each moved line explained.
+
+## Acceptance criteria
+
+- [ ] `make goldens` passes with `iInf_subtype'` checked in `substructure-closure-le` and no rule charging it.
+
+[#22]: https://github.com/formalverification/lean2agda/issues/22
+[#31]: https://github.com/formalverification/lean2agda/issues/31
+[#88]: https://github.com/formalverification/lean2agda/issues/88
+[#98]: https://github.com/formalverification/lean2agda/pull/98
 
 <!-- END GENERATED: milestone-2 -->
 
