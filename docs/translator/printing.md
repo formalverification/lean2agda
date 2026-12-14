@@ -624,15 +624,16 @@ to, as `translator/tests/refusal-classes.txt` assigns it and
 | `list-reverse-reverse` | 34 | 6 | 21 | 21 | 0 | 0 | 10 | 0 |
 | `nat-gcd-succ` | 261 | 23 | 201 | 199 | 2 ([#26] 1, [#31] 1) | 0 | 65 | 3, all in vain |
 | `nat-gcd-self` | 329 | 24 | 266 | 260 | 6 ([#26] 1, [#27] 2, [#31] 3) | 0 | 103 | 9, all in vain |
-| printing fixture | 349 | 41 | 255 | 253 | 2 ([#26] 1, [#31] 1) | 0 | 47 | 3, all in vain |
+| printing fixture | 388 | 42 | 295 | 293 | 2 ([#26] 1, [#31] 1) | 0 | 60 | 3, all in vain |
 | `Fixtures.selected` | 30 | 6 | 17 | 17 | 0 | 0 | 0 | 0 |
 | inductives fixture | 76 | 24 | 29 | 29 | 0 | 0 | 1 | 0 |
-| `kinds` | 342 | 41 | 246 | 244 | 2 ([#26] 1, [#31] 1) | 0 | 51 | 4, 3 in vain |
+| `kinds` | 380 | 42 | 285 | 283 | 2 ([#26] 1, [#31] 1) | 0 | 64 | 4, 3 in vain |
 | recursor fixture | 645 | 42 | 554 | 552 | 2 ([#26] 1, [#31] 1) | 0 | 122 | 3, all in vain |
 | `quotients` | 18 | 2 | 8 | 8 | 0 | 0 | 5 | 0 |
 | `arithmetic` | 496 | 36 | 410 | 403 | 7 ([#26] 1, [#27] 2, [#31] 4) | 0 | 174 | 9, all in vain |
 | `arithmetic-lean` | 436 | 33 | 369 | 365 | 4 ([#26] 1, [#27] 3) | 0 | 154 | 0 |
-| `Init.Core`'s inductive types | 546 | 144 | 246 | 244 | 2 ([#26] 1, [#31] 1) | 0 | 48 | 3, all in vain |
+| `strings` | 376 | 39 | 289 | 287 | 2 ([#26] 1, [#31] 1) | 0 | 64 | 5, 3 in vain |
+| `Init.Core`'s inductive types | 545 | 145 | 246 | 244 | 2 ([#26] 1, [#31] 1) | 0 | 48 | 3, all in vain |
 
 Every data type and record checks, `ByteArray.IsValidUTF8` among them
 since [#31], and no refusal is a recursor's.  The refusals fall into three
@@ -650,9 +651,12 @@ classes, as follows:
    `Nat.modCore.go.eq_1` and their private `fuel_congr._f`, and the
    arithmetic fixture's `bitwise_zero_left`.
 
-The goldens of [#23] add two classes beyond these: `String`'s recursor,
-which [#88] is to make compute, and binder information, which Lean's
-kernel ignores and Agda does not, [#89]'s ([`../performance.md`][performance]).
+The goldens of [#23] add two classes beyond these, as follows
+([`../performance.md`][performance]): binder information, which Lean's
+kernel ignores and Agda does not, [#89]'s; and one refusal of
+`substructure-closure-le`'s loop, which judged an unfolding in vain because
+a pass dropped its dependent, [#100]'s.  `String`'s recursor, a third class
+until [#88], now computes.
 On the code before [#19] the same scaffolds checked 17, 142 and 183 of the
 three corpus closures' values; the dated reports have those tables.
 
@@ -821,6 +825,7 @@ It assumes the following of its callers:
 [#86]: https://github.com/formalverification/lean2agda/pull/86
 [#88]: https://github.com/formalverification/lean2agda/issues/88
 [#89]: https://github.com/formalverification/lean2agda/issues/89
+[#100]: https://github.com/formalverification/lean2agda/issues/100
 [report]: ../reports/printing-blowup-2026-10-12.md
 [report-opaque]: ../reports/opaque-theorems-2026-10-13.md
 [report-quot]: ../reports/quotient-rules-2026-11-08.md

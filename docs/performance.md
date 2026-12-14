@@ -20,7 +20,7 @@ reproduces those that pass.
 
 ## What "accepted" means
 
-(See also [#23], [#26], [#27], [#31], [#88] and [#89].)
+(See also [#23], [#26], [#27], [#31], [#88], [#89] and [#100].)
 
 Under profile U the checker turns a value Agda refuses into a postulate of
 its type, and drops what a refused type takes with it, so a tree it
@@ -56,9 +56,11 @@ not check.  The classes are as follows:
    this baseline found ([`nat-operations.md`][nat-operations] has the
    correction).  [#31] is closed: these are its documented cost under
    profile U.
-+  **[#88]** (M3-11), `String`'s recursor, a postulate while `String` is
++  **[#88]** (M3-11), `String`'s recursor, a postulate while `String` was
    bound to `BUILTIN STRING`: `String.noConfusion`,
-   `String.ofByteArray.noConfusion` and `String.isValidUTF8`.
+   `String.ofByteArray.noConfusion` and `String.isValidUTF8`, which check
+   since [#88] made `String` the record Lean declares (Since the baseline,
+   below).
 +  **[#89]** (M3-12), binder information, which Lean's kernel ignores when
    it compares two types and Agda does not: every `UnequalHiding`
    (`{a : α} → B` against `(a : α) → B`); a term with explicit binders
@@ -67,6 +69,9 @@ not check.  The classes are as follows:
    `upperBounds`, `lowerBounds`, and `Set`'s order, which Mathlib takes
    from the Pi type's); and what stalls on one of those once it is a
    postulate.
++  **[#100]** (M2-16), the refusal loop's: an unfolding it undoes as in
+   vain because a pass dropped its dependent, which that pass never
+   checked (Since the baseline, below).
 
 A refusal's listing keeps the first line of Agda's message only.  To
 classify one, its emitted declaration was put back into a copy of the
@@ -270,6 +275,35 @@ trees to the goldens once they pass:
 The heap and time bounds stayed as they are: a run that needs more is the
 finding, and raising either to make a run pass would hide it.
 
+## Since the baseline
+
+The tables above are the baseline's, measured on 2026-11-22; the goldens
+move with the code.  [#88] (pull request [#98]) moved four of them, on
+2026-12-13: `String` and `Char` became the records Lean declares and a
+string literal its kernel expansion, through one definition per distinct
+literal ([`nat-operations.md`][nat-operations-strings]), so that a closure
+holding a literal gains the definitions and what the expansion reaches.
+The counts moved as follows.
+
+| Tree | Values | Checked | Refused | What moved |
+| --- | --- | --- | --- | --- |
+| `init-prelude` | 1,877 to 1,902 | 1,868 to 1,897 | 9 to 5 | `String.noConfusion`, `String.ofByteArray.noConfusion`, `String.isValidUTF8` and `String.decEq._proof_2` check |
+| `init-core` | 1,660 to 1,768 | 1,635 to 1,746 | 21 to 18 | `String.noConfusion`, `String.ofByteArray.noConfusion` and `String.decEq._proof_2` check |
+| `order-hom-map-lfp` | 351 to 398 | 340 to 387 | 11 | an `autoParam` syntax tree's literals refer to their definitions |
+| `substructure-closure-le` | 1,492 to 1,533 | 1,436 to 1,476 | 56 to 57 | `iInf_subtype'` refused, [#100]'s |
+
+`String.decEq._proof_2`, which the baseline charged to [#27], needed a
+projection from a `String` to reduce, not a comparison of proofs.  The
+refusal [#100] takes is the loop's, not the translation's.  In
+`substructure-closure-le`, `iInf_subtype'` checks once `Subtype.property`
+is transparent; but the pass that also unfolds `Init.Prelude`'s three
+lemmas for `Init.Data.Nat.Div.Basic` exhausts the heap on
+`ByteArray.IsValidUTF8`'s type (What moves the numbers, below), whose
+refusal now drops `String`, which names it, and `iInf_subtype'` with what
+depends on `String`.  The loop counts that drop as an unfolding in vain,
+undoes it, and never asks for it again; with `Subtype.property`
+transparent alone in the loop's final tree, `iInf_subtype'` checks.
+
 ## On the GitHub runner
 
 The `goldens` workflow's first run, on [#96] at `52265ee` (run
@@ -353,6 +387,8 @@ dated report [`goldens-2026-11-22`][dated].
 [#89]: https://github.com/formalverification/lean2agda/issues/89
 [#94]: https://github.com/formalverification/lean2agda/issues/94
 [#96]: https://github.com/formalverification/lean2agda/pull/96
+[#98]: https://github.com/formalverification/lean2agda/pull/98
+[#100]: https://github.com/formalverification/lean2agda/issues/100
 [manifest]: ../corpus/manifest.json
 [modules]: translator/modules.md
 [printing-checks]: translator/printing.md#what-agda-checks-and-the-fallback
@@ -361,6 +397,7 @@ dated report [`goldens-2026-11-22`][dated].
 [classes]: ../translator/tests/refusal-classes.txt
 [report-py]: ../scripts/python/refusal_report.py
 [nat-operations]: foundations/nat-operations.md
+[nat-operations-strings]: foundations/nat-operations.md#string-and-char
 [pinning]: pinning.md
 [printing-scaffold]: translator/printing.md#the-scaffold
 [printing-sharing]: translator/printing.md#the-sharing-pass
