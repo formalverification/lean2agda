@@ -1,4 +1,4 @@
-checked 1079 of 1083 declarations, 52 of 52 data types and records
+checked 1077 of 1081 declarations, 52 of 52 data types and records
 unfolded 3 of 423 theorems, 0 in vain
 defined 52 of 52 recursors by pattern matching, 0 refused by the termination checker
 refused value UnequalTerms Char:mk:injEq | valid₁ != valid₅ of type

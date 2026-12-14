@@ -60,11 +60,16 @@ The entries are as follows:
    identifiers such as `Eq#z` and sidecars of naming version 2; the
    counts with `--stats`; and `--prop`, which prints a sort at level zero
    as `Prop`, for the measurement of [#27] ([#28]).
++  `String` and `Char` as the records Lean declares, with no `BUILTIN
+   STRING`: a string literal printed as Lean's kernel expands it,
+   `String.ofList` over `Char.ofNat` applications, through one definition
+   per distinct literal of the closure, the table of literals ([#88]).
 
 [#25]: https://github.com/formalverification/lean2agda/issues/25
 [#27]: https://github.com/formalverification/lean2agda/issues/27
 [#28]: https://github.com/formalverification/lean2agda/issues/28
 [#31]: https://github.com/formalverification/lean2agda/issues/31
+[#88]: https://github.com/formalverification/lean2agda/issues/88
 [#64]: https://github.com/formalverification/lean2agda/pull/64
 [#71]: https://github.com/formalverification/lean2agda/pull/71
 [#73]: https://github.com/formalverification/lean2agda/pull/73

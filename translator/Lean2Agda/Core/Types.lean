@@ -35,8 +35,9 @@ def Kind.label : Kind → String
 /-- An original Lean declaration, its source module, and its direct
 dependencies.  Keeping `ConstantInfo` leaves expressions and structured
 names available to later translation passes.  An auxiliary declaration is
-one the sharing pass made from a subterm of another; its source module is
-its owner's.  An instance (`Specialize.lean`) is a constant at one pattern
+one the sharing pass made: from a subterm of another, whose source module
+is its owner's, or as a string literal's definition, of `String.ofList`'s
+module.  An instance (`Specialize.lean`) is a constant at one pattern
 of its split level parameters: its `name` is its key and its
 dependencies are keys, its `pattern` the letters of the key, and the
 names inside its `info` stay Lean's; the pattern of any other declaration
