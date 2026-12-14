@@ -218,7 +218,7 @@ scheduler stays in one place.
    unfolding all the same, since what dropped the dependent may be what
    the unfolding broke, but a later pass that refuses the dependent
    naming the theorem asks for it once more, and the pass after decides
-   ([#100]: a heap exhaustion in `Init.Prelude`, caused by other
+   (in [#100], a heap exhaustion in `Init.Prelude`, caused by other
    unfoldings of the same pass, had cost `iInf_subtype'` its unfolding
    of `Subtype.property` for good).  Every pass but the last adds an
    unfolding or undoes one, and each is added at most twice and undone
