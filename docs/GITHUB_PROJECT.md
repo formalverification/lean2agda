@@ -1277,7 +1277,7 @@ The refusal loop of `scripts/python/agda_check.py` judges an unfolding across mo
 
 ---
 
-### Issue M2-17: The Nix lane as parallel jobs (#102)
+### Issue M2-17: The Nix lane as parallel jobs (#102, closed)
 
 **Labels:** `milestone-2-translator-core`, `performance`, `infrastructure`
 
