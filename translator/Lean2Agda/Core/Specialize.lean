@@ -22,7 +22,7 @@ in three steps:
 +  the **instance closure** (`instanceTable`) starts from every pattern of
    each root and follows the uses inside each instance, so that only the
    instances something uses are made;
-+  `specializeClosure` writes each instance out as a declaration: the
++  `instanceClosure` writes each instance out as a declaration: the
    constant's own expressions with zero for each parameter fixed at zero
    and `u + 1` for each fixed as nonzero, every level in normal form
    (`Levels.lean`), so that none holds an `imax`.
@@ -548,7 +548,8 @@ def closureSites (env : Environment) (closure : Closure) : Except String (Std.Ha
 
 /-- A closure's split parameters, its instances, and the counts, without
 the instances' expressions, from the closure's sites (`closureSites`,
-which two rules can share): what `--stats` needs.  A closure holding a
+which two rules can share): what `--stats` needs, and with
+`instanceClosure` what `--out` emits.  A closure holding a
 Lean constant whose name has a pattern's component is refused, so that an
 instance's key is never a constant's name. -/
 def specializationWith (env : Environment) (rule : SplitRule) (closure : Closure)
@@ -564,12 +565,12 @@ def specializationOf (env : Environment) (rule : SplitRule) (closure : Closure) 
     Except String (Splits × Array InstanceRecord × SpecializationStats) := do
   specializationWith env rule closure (← closureSites env closure)
 
-/-- The closure of instances: one declaration per instance, under its
-key, depending on the instances it uses, ordered again by strongly
-connected groups; its roots are every pattern of the closure's roots. -/
-def specializeClosure (env : Environment) (rule : SplitRule) (closure : Closure) :
-    Except String (Closure × Splits × SpecializationStats) := do
-  let (splits, instances, stats) ← specializationOf env rule closure
+/-- The closure of instances, from a closure's `Splits` and instances
+(`specializationWith`): one declaration per instance, under its key,
+depending on the instances it uses, ordered again by strongly connected
+groups; its roots are every pattern of the closure's roots. -/
+def instanceClosure (closure : Closure) (splits : Splits) (instances : Array InstanceRecord) :
+    Except String Closure := do
   let byName : Std.HashMap Name Declaration := closure.declarations.foldl (fun m d => m.insert d.name d) {}
   let mut made : Std.HashMap Name Declaration := {}
   for r in instances do
@@ -581,7 +582,14 @@ def specializeClosure (env : Environment) (rule : SplitRule) (closure : Closure)
   let groups := SCC.scc names.toList fun n => (made[n]!.dependencies.filter made.contains).toList
   let roots := closure.roots.foldl (init := #[]) fun acc r =>
     (allPatterns (splits.mask r).splitCount).foldl (fun acc p => acc.push (instanceKey r (patternLetters p))) acc
-  return ({ roots := sortNames roots, groups := groups.toArray.map fun group =>
-    (sortNames group.toArray).map (made[·]!) }, splits, stats)
+  return { roots := sortNames roots, groups := groups.toArray.map fun group =>
+    (sortNames group.toArray).map (made[·]!) }
+
+/-- The closure of instances under a rule, with its `Splits` and counts:
+`instanceClosure` of `specializationOf`. -/
+def specializeClosure (env : Environment) (rule : SplitRule) (closure : Closure) :
+    Except String (Closure × Splits × SpecializationStats) := do
+  let (splits, instances, stats) ← specializationOf env rule closure
+  return (← instanceClosure closure splits instances, splits, stats)
 
 end Lean2Agda

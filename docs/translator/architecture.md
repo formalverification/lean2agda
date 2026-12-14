@@ -86,11 +86,13 @@ operation table's item by `tableItem` for an accelerated operation's
 recursive core, and `helperItem` adds the table's helpers to their home
 modules and its rewrite rules before `Nat.sub`, which refers to them.  Without `--out`
 the run stops after the listing; with `--stats` it appends the counts.
-With `--specialize`, `specializeClosure` runs between `strayModules` and
-`shareClosure`, which then shares, names and prints the closure of
-instances, the printer asking `Splits.resolve` for the instance each
-reference selects; with `--stats` too, `specializationWith` appends the
-specialization's counts under each rule.
+With `--specialize` and `--out` or `--stats`, `closureSites` and
+`specializationWith` run once, under the emitted rule, after
+`renderClosure`; `instanceClosure` then runs between `strayModules` and
+`shareClosure`, which shares, names and prints the closure of instances,
+the printer asking `Splits.resolve` for the instance each reference
+selects, and with `--stats` the counts under the other rule reuse the
+sites.
 The tree checker, `agda_check.py`, runs the scaffold checker's loop on
 each module in dependency order.
 
@@ -103,14 +105,14 @@ each module in dependency order.
 | `selectRoots` | `translator/Lean2Agda/Core/Closure.lean` | the environment, the modules, the declarations named after `--` | the roots: those declarations, or every one the modules own |
 | `dependencyClosure` | `translator/Lean2Agda/Core/Closure.lean` | the environment and the roots | the `Closure`, by `directDependencies` over `recursorIndex` and Lean's `SCC.scc` |
 | `renderClosure` | `translator/Lean2Agda/Core/Render.lean` | the profile and the closure | the listing: standard output, and `closure.txt` with `--out` |
-| `writeOutputs` | `translator/Lean2Agda/Main.lean` | the environment, `Args`, the directory, the closure, the listing | the files of `--out` |
-| `strayModules` | `translator/Lean2Agda/Main.lean` | the directory and the paths the run writes | the `.agda` files there it does not write, which refuse the run |
-| `specializeClosure` | `translator/Lean2Agda/Core/Specialize.lean` | the environment, the rule, the closure, under `--specialize` | the closure of instances, each declaration made by `instanceInfo`, with its `Splits` and counts |
-| `closureSites` | `translator/Lean2Agda/Core/Specialize.lean` | the environment and the closure | each constant's `LevelSites`, by `levelSites`, a projection's levels read by `projectionTypes` |
+| `closureSites` | `translator/Lean2Agda/Core/Specialize.lean` | the environment and the closure, under `--specialize` | each constant's `LevelSites`, by `levelSites`, a projection's levels read by `projectionTypes` |
 | `splitAnalysis` | `translator/Lean2Agda/Core/Specialize.lean` | the rule, the closure, the sites | the `Splits`: each constant's split level parameters, the least masks closed under `wantedSplits` |
 | `instanceTable` | `translator/Lean2Agda/Core/Specialize.lean` | the `Splits`, the sites, the closure | the instances as `InstanceRecord`s, every pattern of each root and what `instanceUses` finds each one to use |
 | `normalLevelWith` | `translator/Lean2Agda/Core/Levels.lean` | a level and what its parameters stand for | its `NormalLevel`, or the parameters that leave an `imax` undecided |
 | `specializationWith` | `translator/Lean2Agda/Core/Specialize.lean` | the environment, a rule, the closure, the sites | the `Splits`, the instances and the `SpecializationStats`, without the instances' expressions; `SpecializationStats.render` appends them with `--stats` |
+| `writeOutputs` | `translator/Lean2Agda/Main.lean` | the environment, `Args`, the directory, the closure, the listing, the emitted rule's `Splits` and instances | the files of `--out` |
+| `strayModules` | `translator/Lean2Agda/Main.lean` | the directory and the paths the run writes | the `.agda` files there it does not write, which refuse the run |
+| `instanceClosure` | `translator/Lean2Agda/Core/Specialize.lean` | the closure, its `Splits` and instances | the closure of instances, each declaration made by `instanceInfo` |
 | `shareClosure` | `translator/Lean2Agda/Core/Share.lean` | the environment, the threshold (`--share`), the closure, or the closure of instances | the shared closure: its literals tabulated, then `shareDeclaration` on each safe declaration |
 | `tabulateLiterals` | `translator/Lean2Agda/Core/Share.lean` | the environment and the closure, inside `shareClosure` | the closure with each string literal a reference to its definition, by `literalDeclaration` over `stringLiteralExpansion`, in `String.ofList`'s module |
 | `moduleNameMaps` | `translator/Lean2Agda/Core/ReverseMap.lean` | the root (`--root`) and the shared closure | one `ModuleNames` per source module; `ModuleNames.render` writes each sidecar |
@@ -158,16 +160,16 @@ structures are, and each Python one is a frozen dataclass.
 | `NormalLevel` | `translator/Lean2Agda/Core/Levels.lean` | `normalLevelWith` | the split analysis, `useLetters`, `instanceInfo`, the printer's `isZeroLevel` |
 | `SplitRule` | `translator/Lean2Agda/Core/Specialize.lean` | `defaultSplitRule`, and its `other` for the counts | `splitAnalysis`, `SpecializationStats.render` |
 | `LevelSites` | `translator/Lean2Agda/Core/Specialize.lean` | `levelSites` | `splitAnalysis`, `instanceUses` |
-| `Splits` | `translator/Lean2Agda/Core/Specialize.lean` | `splitAnalysis` | `instanceTable`, `specializeClosure`, `scaffoldTree`, the printer through `Splits.resolve` |
-| `InstanceRecord` | `translator/Lean2Agda/Core/Specialize.lean` | `instanceTable` | `specializeClosure`, the counts |
+| `Splits` | `translator/Lean2Agda/Core/Specialize.lean` | `splitAnalysis` | `instanceTable`, `instanceClosure`, `scaffoldTree`, the printer through `Splits.resolve` |
+| `InstanceRecord` | `translator/Lean2Agda/Core/Specialize.lean` | `instanceTable` | `instanceClosure`, the counts |
 | `SpecializationStats` | `translator/Lean2Agda/Core/Specialize.lean` | `specializationStats` | `run`, through `SpecializationStats.render` |
 | `Arithmetic` | `translator/Lean2Agda/Core/Arithmetic.lean` | `parseArgs`, from `--arithmetic` | `scaffoldTree`, `scaffoldItem`, `inductiveItem` |
 | `TableEntry` | `translator/Lean2Agda/Core/Arithmetic.lean` | `table`, through `tableEntry?` | `tableItem`, `scaffoldTree` |
 | `Helper` | `translator/Lean2Agda/Core/Arithmetic.lean` | `helpers` and `subRules` | `helperClosure`, `helperItem`, `scaffoldTree` |
 | `TableNaming` | `translator/Lean2Agda/Core/Arithmetic.lean` | `scaffoldTree`, per module, from its `Naming` and the helpers' homes | `tableItem`, `helperItem`, the table's clauses |
 | `Kind` | `translator/Lean2Agda/Core/Types.lean` | `Kind.ofConstantInfo` | `renderClosure`, `Stats.add`, the refusals |
-| `Declaration` | `translator/Lean2Agda/Core/Types.lean` | `dependencyClosure`; `specializeClosure` for an instance; `shareDeclaration` and `literalDeclaration` for an auxiliary | every pass after loading |
-| `Closure` | `translator/Lean2Agda/Core/Types.lean` | `dependencyClosure`; `specializeClosure` for the closure of instances; `shareClosure` for the shared closure | `renderClosure`, `Closure.stats`, `moduleNameMaps`, `scaffold` |
+| `Declaration` | `translator/Lean2Agda/Core/Types.lean` | `dependencyClosure`; `instanceClosure` for an instance; `shareDeclaration` and `literalDeclaration` for an auxiliary | every pass after loading |
+| `Closure` | `translator/Lean2Agda/Core/Types.lean` | `dependencyClosure`; `instanceClosure` for the closure of instances; `shareClosure` for the shared closure | `renderClosure`, `Closure.stats`, `moduleNameMaps`, `scaffold` |
 | `Stats` | `translator/Lean2Agda/Core/Stats.lean` | `Closure.stats` | `run`, through `Stats.render` |
 | `Root` | `translator/Lean2Agda/Core/Naming.lean` | `parseArgs`, from `--root` | `agdaModule`, `moduleNameMaps`, `scaffold` |
 | `ModuleNames` | `translator/Lean2Agda/Core/ReverseMap.lean` | `moduleNameMaps`; `ModuleNames.parse` from a sidecar | `writeOutputs`, the naming tests |
