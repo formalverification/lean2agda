@@ -1880,7 +1880,7 @@ A generated library is useful to Agda users only if its basic types meet theirs:
 
 ---
 
-### Issue M5-9: Lambda binder types left for Agda to infer
+### Issue M5-9: Lambda binder types left for Agda to infer (#104)
 
 **Labels:** `milestone-5-scale`, `translator`, `performance`
 
