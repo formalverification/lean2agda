@@ -26,6 +26,11 @@
 # `lake build --no-build Mathlib` fails the script if any file is missing.
 # The script prints the tool's binary and the Mathlib directory.
 set -euo pipefail
+# The comparison is pinned and measured on x86_64-linux alone (flake.nix).
+[[ "$(uname -s) $(uname -m)" == "Linux x86_64" ]] || {
+  echo "build.sh: the comparison runs on x86_64-linux only (flake.nix); this is $(uname -s) $(uname -m)" >&2
+  exit 2
+}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache="${LYPHYSER_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/lean2agda}"
 tool_repo=https://github.com/lyphyser/lean2agda

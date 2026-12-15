@@ -926,7 +926,8 @@ translator does not have them; the encoding of `Prop` is already [#27]'s, and
 
 ### The commands
 
-From the repository's root; the report has the experiments' commands too.
+From the repository's root, on x86_64-linux (the scripts refuse any other
+system); the report has the experiments' commands too.
 
 ```sh
 scripts/lyphyser/build.sh                    # outside the dev shell

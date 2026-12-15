@@ -265,7 +265,8 @@ make a file of 5,775,777 bytes that stops at its first `let`.
 
 ## The commands
 
-From the repository's root, outside the dev shell for the first:
+From the repository's root, on x86_64-linux (the scripts refuse any other
+system), outside the dev shell for the first:
 
 ```sh
 scripts/lyphyser/build.sh            # the tool, and Mathlib bb7a63b's cache

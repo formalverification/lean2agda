@@ -11,6 +11,13 @@
 # fetched.  It is separate from the root flake on purpose: nothing here
 # enters the project's own shells.
 #
+# It is for x86_64-linux alone, where the comparison was measured, though
+# the root flake also serves aarch64-linux and aarch64-darwin: the release
+# tarball's hash below was fetched and checked for that system only, and
+# the scripts beside it read /proc/loadavg and GNU time's format, which
+# macOS lacks.  build.sh, run.sh and paired.sh refuse any other system
+# with a message, before Nix's own "does not provide attribute".
+#
 #   nix develop ./scripts/lyphyser    lean, lake and git of v4.12.0-rc1
 #
 # build.sh, beside this file, clones the tool at its pin and builds it in

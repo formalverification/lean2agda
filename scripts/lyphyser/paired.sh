@@ -21,6 +21,11 @@
 # the largest peak in MiB, and the result: pass, fail, heap or timeout
 # (for our tree, the first module's that did not pass).
 set -uo pipefail
+# The comparison is pinned and measured on x86_64-linux alone (flake.nix).
+[[ "$(uname -s) $(uname -m)" == "Linux x86_64" ]] || {
+  echo "paired.sh: the comparison runs on x86_64-linux only (flake.nix); this is $(uname -s) $(uname -m)" >&2
+  exit 2
+}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 heap="${HEAP:-8G}"
