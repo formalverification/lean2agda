@@ -917,9 +917,9 @@ triggered.
 
 ### What is filed
 
-One issue, in Milestone 5: M5-9, "Lambda binder types left for Agda to
-infer", which measures leaving a lambda's binder type out where the lambda is
-checked against a known type, as the tool's switch does everywhere.  The
+One issue, in Milestone 5: [#104] (M5-9), "Lambda binder types left for Agda
+to infer", which measures leaving a lambda's binder type out where the lambda
+is checked against a known type, as the tool's switch does everywhere.  The
 recursor defects and the `_unsafe_rec` hang are the tool's, and this
 translator does not have them; the encoding of `Prop` is already [#27]'s, and
 `Acc.rec` [#32]'s.
@@ -1056,6 +1056,7 @@ number.
 [#56]: https://github.com/formalverification/lean2agda/issues/56
 [#58]: https://github.com/formalverification/lean2agda/issues/58
 [#94]: https://github.com/formalverification/lean2agda/issues/94
+[#104]: https://github.com/formalverification/lean2agda/issues/104
 
 [lyphyser-lean2agda]: https://github.com/lyphyser/lean2agda
 [lean4less]: https://github.com/Deducteam/Lean4Less
