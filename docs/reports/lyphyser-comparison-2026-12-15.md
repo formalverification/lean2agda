@@ -206,7 +206,9 @@ under profile U.
 **Times, paired**.  [`paired.sh`][paired] checked each file and tree cold,
 three rounds, back to back, at load averages of 1.4 to 5.5: lyphyser's file,
 then our tree with `agda_check.py --fresh` at `-j 1` and at `-j 4`.  The
-medians of the three rounds:
+script then bounded lyphyser's run by the heap alone; every run ended in
+under 7 s, so the clock of 3,600 s that the pull request's review added to
+both sides changes none of them.  The medians of the three rounds:
 
 | Tree | lyphyser s | lyphyser MiB | Ours `-j 1` s | Ours `-j 4` s | Ours largest MiB |
 | --- | --- | --- | --- | --- | --- |
