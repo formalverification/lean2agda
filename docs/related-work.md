@@ -113,10 +113,15 @@ Checked on 2026-10-07 at commit `fbd86b6` (2024-09-13), the repository's last.
    matching".  The shipped example stays inside that limit: every instance of
    `Eq.rec`, `And.rec` and `False.rec` in it is the specialization with a
    `Prop`-valued motive, which Agda accepts and where its own irrelevance makes
-   K-like reduction moot, and the `Set`-valued instance of `Acc.rec` is
-   postulated, as the README says, "since Agda doesn't accept it because it
-   breaks subject reduction", with `WellFounded.fixFEq` postulated "since it
-   depends on unfolding Acc.rec".[^8]  A `Set`-valued `Eq.rec`, or K-like
+   K-like reduction moot.  Every instance of `Acc.rec` is postulated, the
+   one whose motive is a proposition (`Acc:rec#zn`) as well as the one into
+   `Set` (`Acc:rec#nn`): the README says that Agda does not accept `Acc.rec`
+   "because it breaks subject reduction", and the code postulates it by
+   name, under a note to postulate only the instance into `Set`, which is
+   the line Agda draws (Agda accepts `Acc:rec#zn` by pattern matching and
+   refuses `Acc:rec#nn`; the comparison below has the probes).
+   `WellFounded.fixFEq` is postulated "since it depends on unfolding
+   Acc.rec".[^8]  A `Set`-valued `Eq.rec`, or K-like
    reduction on a neutral proof, would have no counterpart in this output, and
    the README does not discuss either.
 +  **Quotients and axioms**.  "Quotients are currently postulated"; the README
@@ -705,9 +710,9 @@ which are published under CC BY 4.0, over Lean4Lean, which is Apache-2.0; that
 is a rewrite of a kernel modification, and [#26] should record it as the
 fallback so that the project does not depend on an answer.
 
-A message to the author was drafted and is kept outside the repository, which
-is private; whether and how to send it is decided under [#14], and any answer
-is recorded here.
+A message to the author was drafted and is kept outside the repository;
+whether and how to send it is decided under [#14], and any answer is recorded
+here.
 
 ## References
 
