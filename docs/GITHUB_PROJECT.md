@@ -1128,7 +1128,7 @@ The milestone's exit test: translate every corpus entry and the modules `Init.Pr
 
 ---
 
-### Issue M2-10: Differential comparison with lyphyser/lean2agda (#24)
+### Issue M2-10: Differential comparison with lyphyser/lean2agda (#24, closed)
 
 **Labels:** `milestone-2-translator-core`, `translator`, `upstream`
 
