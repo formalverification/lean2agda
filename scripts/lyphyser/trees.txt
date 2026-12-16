@@ -1,0 +1,30 @@
+# File: scripts/lyphyser/trees.txt
+#
+# The trees of the differential comparison with lyphyser/lean2agda (issue
+# M2-10; docs/related-work.md, "lyphyser/lean2agda: the comparison"): the
+# trees of translator/tests/goldens.txt and the three corpus entries M2-15
+# waits on, one per line, as the name, then the arguments of
+# `lean2agda MODULE... [-- DECL...]` at the tool's pin.  A module is named
+# as it is at Lean v4.12.0-rc1 and Mathlib bb7a63b, where it may differ
+# from this project's pin (`Multiset.map_map` was in
+# Mathlib.Data.Multiset.Basic then, Mathlib.Data.Multiset.MapFold now).
+# A line with no declaration stands for every constant the module owns,
+# less the old code generator's auxiliaries (Closure.lean says why), as
+# this project's translator reads a module with no declaration.
+
+list-reverse-reverse    Init.Data.List.Lemmas -- List.reverse_reverse
+nat-gcd-self            Init.Data.Nat.Gcd -- Nat.gcd_self
+nat-gcd-succ            Init.Data.Nat.Gcd -- Nat.gcd_succ
+lists-subset-refl       Mathlib.SetTheory.Lists -- Lists'.Subset.refl
+multiset-map-map        Mathlib.Data.Multiset.Basic -- Multiset.map_map
+set-ext                 Mathlib.Data.Set.Defs -- Set.ext
+order-hom-map-lfp       Mathlib.Order.FixedPoints -- OrderHom.map_lfp
+subtype-coe-eta         Mathlib.Data.Subtype -- Subtype.coe_eta
+substructure-closure-le Mathlib.ModelTheory.Substructures -- FirstOrder.Language.Substructure.closure_le
+init-prelude            Init.Prelude
+init-core               Init.Core
+init-data-nat-basic     Init.Data.Nat.Basic
+init-data-nat-gcd       Init.Data.Nat.Gcd
+finset-card-image       Mathlib.Data.Finset.Card -- Finset.card_image_of_injective
+subgroup-card-dvd       Mathlib.GroupTheory.Coset.Card -- Subgroup.card_subgroup_dvd_card
+real-sqrt-nonneg        Mathlib.Data.Real.Sqrt -- Real.sqrt_nonneg

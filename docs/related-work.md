@@ -58,8 +58,9 @@ the sections can be compared: what it translates and into what; how (from the
 elaborated environment or from an export file, directly or through Dedukti);
 how it handles `Prop`, universe levels, proof irrelevance and K, quotients, and
 axioms; the scale it reached; its license and activity; and what lean2agda
-takes from it, by roadmap issue.  Three sections close the survey: the Dedukti
-route, the decision about lyphyser's tool, and the references.
+takes from it, by roadmap issue.  Four sections close the survey: the Dedukti
+route, the decision about lyphyser's tool, the comparison of the two tools
+that the decision waited for, and the references.
 
 ## lyphyser/lean2agda
 
@@ -113,10 +114,15 @@ Checked on 2026-10-07 at commit `fbd86b6` (2024-09-13), the repository's last.
    matching".  The shipped example stays inside that limit: every instance of
    `Eq.rec`, `And.rec` and `False.rec` in it is the specialization with a
    `Prop`-valued motive, which Agda accepts and where its own irrelevance makes
-   K-like reduction moot, and the `Set`-valued instance of `Acc.rec` is
-   postulated, as the README says, "since Agda doesn't accept it because it
-   breaks subject reduction", with `WellFounded.fixFEq` postulated "since it
-   depends on unfolding Acc.rec".[^8]  A `Set`-valued `Eq.rec`, or K-like
+   K-like reduction moot.  Every instance of `Acc.rec` is postulated, the
+   one whose motive is a proposition (`Acc:rec#zn`) as well as the one into
+   `Set` (`Acc:rec#nn`): the README says that Agda does not accept `Acc.rec`
+   "because it breaks subject reduction", and the code postulates it by
+   name, under a note to postulate only the instance into `Set`, which is
+   the line Agda draws (Agda accepts `Acc:rec#zn` by pattern matching and
+   refuses `Acc:rec#nn`; the comparison below has the probes).
+   `WellFounded.fixFEq` is postulated "since it depends on unfolding
+   Acc.rec".[^8]  A `Set`-valued `Eq.rec`, or K-like
    reduction on a neutral proof, would have no counterpart in this output, and
    the README does not discuss either.
 +  **Quotients and axioms**.  "Quotients are currently postulated"; the README
@@ -705,9 +711,235 @@ which are published under CC BY 4.0, over Lean4Lean, which is Apache-2.0; that
 is a rewrite of a kernel modification, and [#26] should record it as the
 fallback so that the project does not depend on an answer.
 
-A message to the author was drafted and is kept outside the repository, which
-is private; whether and how to send it is decided under [#14], and any answer
-is recorded here.
+A message to the author was drafted and is kept outside the repository;
+whether and how to send it is decided under [#14], and any answer is recorded
+here.
+
+The comparison that the decision waited for was run on 2026-12-15, below: no
+pass of the tool is ported, and one idea it has and this translator lacks is
+filed as an issue of its own.
+
+## lyphyser/lean2agda: the comparison
+
+Run on 2026-12-15 for [#24] (M2-10), with the tool at `fbd86b6` and this
+translator at `d605103`; the dated report
+[`reports/lyphyser-comparison-2026-12-15.md`][lyphyser-report] has every table
+in full, the commands, and the experiments the verdicts rest on.  Two terms
+are used as follows: an *instance* is a constant specialized to one pattern
+of zero and nonzero universe levels, as the tool's level specialization and
+the one [#28] built make them; a *tree* is a declaration with its closure,
+or a module's constants with theirs, as the goldens of [#23] name them.
+
+### How it was run
+
++  **The tool, pinned**.  `scripts/lyphyser/build.sh` clones the tool at its
+   last commit and builds it with its own toolchain, the official Lean
+   v4.12.0-rc1 binary, which a flake beside the script fetches through
+   lean4-nix's `fetchBinaryLean` from a manifest of its own (lean4-nix
+   carries stable releases only), and with its own Batteries, `46fed98`.  The
+   Mathlib it reads is `bb7a63b`, the last commit of master before the tool's
+   (2024-09-13), on the same toolchain and the same Batteries; its prebuilt
+   files still came from Mathlib's cache.  From an empty cache directory the
+   script takes 90 s.
++  **The same declarations**.  Each tool reads a declaration as its own pin
+   elaborated it, twenty-one releases apart, so each closure was counted at
+   both pins by one script, `scripts/lyphyser/Closure.lean`, which counts as
+   the translator does and gives the goldens' own counts at v4.33.1.  The
+   core entries are close (`Nat.gcd_self` 328 constants at rc1 and 334 now,
+   `Nat.gcd_succ` 295 and 271, `List.reverse_reverse` 38 and 41); Mathlib's
+   moved (`Finset.card_image_of_injective` 1,264 and 3,367).
++  **The trees** are the thirteen goldens of [#23] (the four `Init`
+   fragments and nine corpus entries) and the three largest corpus closures
+   ([#94]): sixteen.
++  **Acceptance**.  lyphyser's tool writes one file, which Agda 2.8.0 checks
+   cold under the bounds this project's checker gives one module (an 8G heap
+   and 3,600 s); a refusal that might come from Agda's version was checked
+   again under Agda 2.7.0.1 and 2.6.4.3, the releases of 2024.  The tool has
+   no fallback, so its file checks whole or not at all.  Our side is
+   `make goldens`, under the reading of "accepted" [#23] adopted
+   ([`performance.md`][performance]): a tree passes when the refusal loop's
+   final state checks fresh and every refused value is classified to the
+   issue whose work removes it.
+
+### The table
+
+Values are counts of declarations with a value, recursors aside; *Final* is
+the fresh check of our final tree at `-j 4`.  Times carry the load of a
+shared machine (2 to 30); the paired times below do not.
+
+| Tree | Closure, rc1 and v4.33.1 | lyphyser's tool | Agda on its file | This translator |
+| --- | --- | --- | --- | --- |
+| `list-reverse-reverse` | 38, 41 | 13,658 bytes, 30 declarations | checks, 0.2 s | passes, 21 of 21 values, 0.3 s |
+| `nat-gcd-self` | 328, 334 | 320,135 bytes, 520 declarations | checks, 3.6 s, 478 MiB | passes, 260 of 266, 4.4 s, 226 MiB |
+| `nat-gcd-succ` | 295, 271 | 297,360 bytes, 457 declarations | checks, 3.0 s, 402 MiB | passes, 199 of 201, 3.0 s, 236 MiB |
+| `lists-subset-refl` | 160, 219 | stops at `List.Mem.rec` | | passes, 136 of 141 |
+| `multiset-map-map` | 87, 110 | stops at `List.Perm.rec` | | passes, 65 of 66 |
+| `set-ext` | 26, 26 | 6,974 bytes, 21 declarations | refused: a `let`, then `Set` | passes, 11 of 11 |
+| `order-hom-map-lfp` | 614, 596 | stops at `Exists.rec` | | passes, 387 of 398 |
+| `subtype-coe-eta` | 21, 20 | 41,027 bytes, 34 declarations | checks, 0.3 s | passes, 9 of 11, 0.2 s |
+| `substructure-closure-le` | 1,537, 1,879 | stops at `Exists.rec` | | passes, 1,477 of 1,533 |
+| `init-prelude` | 1,687, 2,309 | 6 GB in 1,250 s, stopped | | passes, 1,897 of 1,902 |
+| `init-core` | 1,547, 2,140 | stops at `Exists.rec` | | passes, 1,746 of 1,768 |
+| `init-data-nat-basic` | 801, 916 | stops at `Exists.rec` | | passes, 805 of 810 |
+| `init-data-nat-gcd` | 596, 808 | stops at `Exists.rec` | | passes, 688 of 696 |
+| `finset-card-image` | 1,264, 3,367 | stops at `List.Perm.rec` | | stops under the bounds ([#94]) |
+| `subgroup-card-dvd` | 5,790, 6,918 | stops at `Nonempty.rec` | | stops under the bounds ([#94]) |
+| `real-sqrt-nonneg` | 10,055, 11,036 | stops at `Exists.rec` | | stops under the bounds ([#94]) |
+
+So lyphyser's tool translates five of the sixteen trees and Agda accepts four
+of those, the three core entries and `Subtype.coe_eta`; this translator passes
+thirteen.  Each failure of the tool is its own, not Agda's version's, as
+follows:
+
++  **Recursors of propositions that eliminate only into `Prop`**, ten
+   trees.  The tool takes a constructor's universe levels to be its
+   recursor's less the first `numMotives` (`Lean2Agda/Main/Translate.lean`,
+   line 252); such a recursor has no motive level, so `Exists.rec`,
+   `Nonempty.rec`, `List.Mem.rec` and `List.Perm.rec` stop the run with
+   "incorrect number of levels", and so do the nested `Lean.Syntax.rec_1`
+   and `rec_2`.  The translator defines all of them, and every recursor of a
+   closure, by pattern matching ([`translator/recursors.md`][recursors]).
++  **`_unsafe_rec` companions**, `init-prelude`: each of `Init.Prelude`'s 32
+   runs the tool past a 20 s bound alone, and the whole module grew to 6 GB in
+   1,250 s.  The translator postulates the same 32 as cycles.
++  **Two printer defects**, `set-ext`.  Every `let` the tool prints puts its
+   further bindings on lines that begin `; ` left of the layout block, which
+   Agda 2.8.0, 2.7.0.1 and 2.6.4.3 refuse alike; realigned by hand, the file
+   then stops at Mathlib's `Set`, printed as `Set` beside the `Set` that the
+   header's `open Agda.Primitive` brings in.
+
+### The four trees both accept
+
++  **What each postulates**.  lyphyser's files postulate `propext`, and for
+   the gcd entries `Acc:rec#zn`, `Acc:rec#nn` and `WellFounded:fixFEq#nn`;
+   every other value is a definition that checks.  Ours postulate each
+   closure's axioms and quotient primitives (with `Quot.lift` and `Quot.ind`
+   computing through rewrite rules) and the values the loop refused, 0, 6, 2
+   and 2.
++  **The encoding of `Prop` makes the difference**.  The tool prints `Prop`
+   for a sort at level zero, with an instance per level pattern, where profile
+   U prints `Set`.  The translator's `--specialize --prop`, [#28]'s
+   measurement switch, refuses 0, 3, 1 and 0 values on the same four trees,
+   every one of them a fuel equation of `Nat.modCore.go` ([#31]); the fuel
+   came with Lean v4.27.0 (LF-6 in [`lean-findings.md`][lean-findings]), and
+   the tool, at rc1, postulates `WellFounded.fixFEq` instead.  This is
+   [#27]'s question, and the comparison agrees with what [#28] measured.
++  **Size**.  Our tree is 1.9 times the tool's file for `nat-gcd-self`
+   (618,484 bytes against 320,135) and 1.05 times for `nat-gcd-succ`, in 8
+   and 7 modules.
++  **Time, paired**.  Checked cold and back to back, three rounds at load
+   averages of 1.4 to 5.5, the medians were 3.87 s for the tool's
+   `nat-gcd-self` against 6.04 s for our tree at `-j 1` and 5.13 s at
+   `-j 4`, and 3.52 s for `nat-gcd-succ` against 3.60 s and 3.54 s; the
+   tool's file was the faster in every round for `nat-gcd-self` and
+   `list-reverse-reverse`, and the other two traded places.  Our largest
+   Agda process, a module's, was about two thirds of the tool's one file
+   (226 MiB against 332 for `nat-gcd-self`).
+
+### Where one file runs out of memory
+
+The README says Agda runs out of memory on the one file of a larger task.  No
+tree of the comparison got that far, since the tool stops first, so the
+largest file it can make was built from the roots of `Init.Data.Nat.Basic`,
+`Init.Data.Nat.Gcd` and `Init.Data.List.Lemmas` it translates alone and
+whose output has no `let`: 848 roots, one file of 4.26 MB.  Agda checked 933
+of its declarations in 45 s, at a peak of 2.1 GB, and refused `Exists#n`, a
+record in `Prop` with a field in `Set` (`ConstructorDoesNotFitInData`, the
+refusal [#28] found under `--prop`), and `Bind:bind`.  On what the tool can
+emit, Agda's refusals come before its memory does; the memory finding stays
+the README's, and [#22]'s one module per Lean module stands on its own
+measurements.
+
+### The verdicts
+
+Pass by pass, and for each encoding the two tools share: what this
+translator does instead, which is better on the measured trees, and whether
+porting would beat re-deriving.  In every row the translator already has its
+own version against the current API, with its own tests, so no pass is
+ported, and the rule of [`licensing.md`][licensing] for adapted code is not
+triggered.
+
++  **Deduplication**.  The tool shares every closed subterm that occurs twice
+   in one constant, whatever its size: 213 shared constants beside 307
+   instances in `nat-gcd-self`'s file.  The translator's sharing pass shares a
+   closed subterm of at least 32 nodes that is not a lambda, has the kernel
+   check each auxiliary, and names it by its owner, a threshold
+   [`translator/printing.md`][printing-sharing] measured (15 auxiliaries for
+   the same closure).  Ours: fewer and checked definitions, and the
+   threshold is the one measured.
++  **Binder fixing**.  Both give a lambda the visibility of the Pi type it is
+   checked against; the translator also eta-expands an argument whose type's
+   binders differ and repairs hidden instance binders
+   ([`translator/printing.md`][printing-repair]).  Ours covers more; both
+   check the core entries.
++  **Unused-argument erasure**.  The tool names an unused binder `_` and drops
+   an unused level parameter; the translator prints an unused Pi binder
+   without a name and keeps lambdas' names, which costs nothing Agda checks.
+   Its switch `--erase-lambda-types`, which prints `λ x → b` without the
+   binder's type, is what the translator lacks: the tool's four accepted
+   files still check with it and are 12 to 39 percent smaller.  That is the
+   issue filed below.  Its switch `--omit-implicits` is parsed and never read.
++  **Annotation**.  The tool records projection levels and argument
+   visibility in `mdata` before printing; the translator reads both from
+   the kernel at print time ([`translator/levels.md`][levels]).  Equivalent
+   on the measured trees.
++  **Level specialization**.  Both make an instance per pattern of zero and
+   nonzero levels, the tool by its level clauses and always, the translator
+   behind `--specialize` ([#28]), with every one of `Init`'s 79,997
+   instances checked by Lean's kernel.  The tool's stop on `Exists.rec` is
+   in its translation of a recursor's levels.  Ours.
++  **Printing**.  One file against one module per Lean module ([#22]); the
+   tool's `let` and its name clash with Agda's `Set` refuse files the
+   translator's printer gets right.  Ours.
++  **Records and data types**.  The same rule: a record where Lean projects,
+   `data` otherwise.  The tool declares a recursive structure an `inductive`
+   record, which keeps in Agda the eta that Lean's kernel does not give it;
+   the translator declares it `no-eta-equality` and `pattern`
+   ([`translator/inductives.md`][inductives]).  `Init` has no such type, so
+   the trees both accept do not tell the two apart.  Ours.
++  **Recursors by pattern matching**.  The same idea; the tool postulates
+   every instance of `Acc.rec` and stops on recursors of propositions that
+   eliminate only into `Prop`, where the translator defines every recursor
+   of a closure.  Under the tool's own `--prop` encoding, `Acc:rec#zn`
+   would check by pattern matching (the probe
+   `scripts/lyphyser/probes/AccRecProp.agda`), so it postulates one
+   recursor more than Agda needs; that matters to [#32], which waits on
+   [#27]'s encoding.  Ours.
++  **Quotients**.  The tool postulates `Quot`, `Quot.mk`, `Quot.lift` and
+   `Quot.ind` with no computation, where the translator's `Quot.lift` and
+   `Quot.ind` compute through rewrite rules under profile U ([#21]);
+   `funext`'s proof, which needs `Quot.lift` to compute, is in `set-ext`.
+   Ours.
++  **The namespace mapping**.  The tool turns `_` into `-` and `.` into `:`
+   and quotes keywords, which is readable and not injective (a literal dot,
+   and `Set`); the translator's encoding is injective by construction
+   ([`translator/naming.md`][naming]).  Ours.
+
+### What is filed
+
+One issue, in Milestone 5: [#104] (M5-9), "Lambda binder types left for Agda
+to infer", which measures leaving a lambda's binder type out where the lambda
+is checked against a known type, as the tool's switch does everywhere.  The
+recursor defects and the `_unsafe_rec` hang are the tool's, and this
+translator does not have them; the encoding of `Prop` is already [#27]'s, and
+`Acc.rec` [#32]'s.
+
+### The commands
+
+From the repository's root, on x86_64-linux (the scripts refuse any other
+system); the report has the experiments' commands too.
+
+```sh
+scripts/lyphyser/build.sh                    # outside the dev shell
+nix develop .#agda --command scripts/lyphyser/run.sh OUT/lyp
+nix develop --command make goldens RESULTS=OUT/ours
+nix develop .#agda --command scripts/lyphyser/paired.sh OUT/lyp OUT/ours 3 \
+    list-reverse-reverse nat-gcd-self nat-gcd-succ subtype-coe-eta
+```
+
+`run.sh` writes each tree's file, its counts and Agda's output under
+`OUT/lyp`, with the table as `OUT/lyp/summary.tsv`; `paired.sh` writes
+`OUT/lyp/paired.tsv`; the goldens' tables are `OUT/ours/report.md`.
 
 ## References
 
@@ -806,6 +1038,7 @@ number.
 [#20]: https://github.com/formalverification/lean2agda/issues/20
 [#21]: https://github.com/formalverification/lean2agda/issues/21
 [#22]: https://github.com/formalverification/lean2agda/issues/22
+[#23]: https://github.com/formalverification/lean2agda/issues/23
 [#24]: https://github.com/formalverification/lean2agda/issues/24
 [#26]: https://github.com/formalverification/lean2agda/issues/26
 [#27]: https://github.com/formalverification/lean2agda/issues/27
@@ -823,10 +1056,21 @@ number.
 [#53]: https://github.com/formalverification/lean2agda/issues/53
 [#56]: https://github.com/formalverification/lean2agda/issues/56
 [#58]: https://github.com/formalverification/lean2agda/issues/58
+[#94]: https://github.com/formalverification/lean2agda/issues/94
+[#104]: https://github.com/formalverification/lean2agda/issues/104
 
 [lyphyser-lean2agda]: https://github.com/lyphyser/lean2agda
 [lean4less]: https://github.com/Deducteam/Lean4Less
 [lean-findings]: lean-findings.md
+[lyphyser-report]: reports/lyphyser-comparison-2026-12-15.md
+[performance]: performance.md
+[licensing]: licensing.md
+[printing-sharing]: translator/printing.md#the-sharing-pass
+[printing-repair]: translator/printing.md#binder-repair
+[levels]: translator/levels.md
+[inductives]: translator/inductives.md
+[recursors]: translator/recursors.md
+[naming]: translator/naming.md
 [lean4less-paper]: https://inria.hal.science/hal-05310102
 [lean4less-paper-pdf]: https://rish987.github.io/files/lean4less.pdf
 [vaishnav-thesis]: https://rish987.github.io/files/thesis.pdf

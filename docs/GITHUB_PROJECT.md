@@ -1878,6 +1878,26 @@ A generated library is useful to Agda users only if its basic types meet theirs:
 
 - [ ] The worked example checks; the mapping table is documented.
 
+---
+
+### Issue M5-9: Lambda binder types left for Agda to infer (#104)
+
+**Labels:** `milestone-5-scale`, `translator`, `performance`
+
+## Description
+
+lyphyser's tool has a switch, `--erase-lambda-types`, that prints every lambda as `λ x → b`, without its binder's type.  In the comparison of M2-10 (`docs/related-work.md`, "lyphyser/lean2agda: the comparison"), its outputs for `List.reverse_reverse`, `Nat.gcd_self`, `Nat.gcd_succ` and `Subtype.coe_eta` checked under Agda 2.8.0 with the switch as without it, and were 12 to 39 percent smaller (`Nat.gcd_self` 320,135 bytes against 200,842).  Our printer always prints a lambda's binder type, so that Agda can infer a lambda at the head of a beta redex (`docs/translator/printing.md`, Binders).  Leave the type out where the lambda is checked against a known type (the positions the binder repair already knows: an argument, a definition's value, a `let` value, the body of such a lambda), keep it at a redex head and wherever Agda cannot infer it, and measure what it saves.  No code is taken from the tool: the idea is cited, and the printer has its own positions.
+
+## Tasks
+
+- [ ] A printer switch that omits a lambda's binder type where the lambda is checked against a known type, with fixtures for a redex head and for a binder Agda cannot infer, which keep it.
+- [ ] Bytes, Agda time and refusals of every golden with the switch and without, in `docs/performance.md`.
+- [ ] The default chosen from those numbers.
+
+## Acceptance criteria
+
+- [ ] The goldens' bytes, Agda times and refusals with and without the switch are in `docs/performance.md`, no golden refuses more with the default, and the default is stated with the reason.
+
 <!-- END GENERATED: milestone-5 -->
 
 ## Milestone 6 — Cubical-compatible and cubical targets
